@@ -18,6 +18,12 @@ services:
         value: pgsql
       - key: DB_URL
         sync: false # chaîne Neon (hôte direct, sans -pooler, sslmode=require)
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
       - key: SESSION_DRIVER
         value: file
       - key: CACHE_STORE

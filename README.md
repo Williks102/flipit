@@ -70,3 +70,23 @@ Toutes ces routes exigent un token (`Authorization: Bearer <token>`).
 **Règles du feed** : jamais les articles de l'utilisateur, jamais ceux déjà swipés, uniquement `status = available`. Tri par score `likes_count × 2 + fraîcheur` (la fraîcheur vaut 168 moins l'âge en heures, minimum 0 : l'effet disparaît après 7 jours). Si moins de 5 articles correspondent, la réponse contient `is_exhausted: true` et est complétée par des articles de la même ville marqués `is_similar: true`.
 
 **Swipes** : un second swipe sur le même article remplace le premier. Seul `like` incrémente `likes_count`.
+
+## Publier un article (Cloudinary)
+
+Les photos sont envoyées **directement du téléphone vers Cloudinary** (elles ne passent pas par l'API), puis l'article est créé avec leurs identifiants.
+
+1. `POST /api/uploads/signature` → `cloud_name`, `api_key`, `timestamp`, `folder`, `signature`, `upload_url`. La signature n'est valable que pour le dossier du vendeur (`flipit/items/<user_id>`).
+2. Pour chaque photo, le mobile envoie un `POST` multipart à `upload_url` avec `file`, `api_key`, `timestamp`, `folder` et `signature`. La réponse de Cloudinary contient `public_id`.
+3. `POST /api/items` avec :
+   ```json
+   {
+     "category_id": 2, "title": "Veste en jean vintage", "description": "...",
+     "price": 8000, "condition": "like_new", "size": "M", "brand": "Levi's",
+     "tags": ["vintage", "jean"],
+     "images": [{ "public_id": "flipit/items/<user_id>/abc123" }]
+   }
+   ```
+   Seuls les `public_id` situés dans le dossier du vendeur sont acceptés ; les URL `.webp` (vignette 600×750 pour le deck, HD plafonnée à 1600 px pour le détail) sont fabriquées par l'API. `status`, `currency` (toujours `XOF`), `seller_id` et `likes_count` ne sont jamais pris du client.
+4. `GET /api/items/{id}` → fiche détaillée avec le vendeur.
+
+**Variables d'environnement** (Render) : `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`. Sans elles, la signature renvoie 503.

@@ -35,4 +35,12 @@ return [
         ],
     ],
 
+    'cloudinary' => [
+        'cloud_name' => env('CLOUDINARY_CLOUD_NAME'),
+        'api_key' => env('CLOUDINARY_API_KEY'),
+        'api_secret' => env('CLOUDINARY_API_SECRET'),
+        // Dossier racine des photos d'articles ; chaque vendeur a son sous-dossier
+        'items_folder' => env('CLOUDINARY_ITEMS_FOLDER', 'flipit/items'),
+    ],
+
 ];

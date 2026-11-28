@@ -2,7 +2,9 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\FeedController;
+use App\Http\Controllers\ItemController;
 use App\Http\Controllers\SwipeController;
+use App\Http\Controllers\UploadController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('auth')->group(function () {
@@ -17,6 +19,10 @@ Route::prefix('auth')->group(function () {
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('feed', [FeedController::class, 'index']);
+
+    Route::post('uploads/signature', [UploadController::class, 'signature'])->middleware('throttle:30,1');
+    Route::post('items', [ItemController::class, 'store'])->middleware('throttle:20,1');
+    Route::get('items/{item}', [ItemController::class, 'show'])->whereUuid('item');
 
     Route::post('swipes', [SwipeController::class, 'store'])->middleware('throttle:240,1');
     Route::delete('swipes/last', [SwipeController::class, 'destroyLast']);
