@@ -75,6 +75,11 @@ class AuthTest extends TestCase
         $this->postJson('/api/auth/logout')->assertUnauthorized();
     }
 
+    public function test_protected_routes_return_401_without_json_accept_header(): void
+    {
+        $this->get('/api/auth/me', ['Accept' => 'text/html'])->assertUnauthorized();
+    }
+
     public function test_me_and_logout_with_token(): void
     {
         $token = $this->postJson('/api/auth/register', $this->payload())->json('token');
