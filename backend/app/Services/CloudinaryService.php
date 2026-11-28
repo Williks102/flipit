@@ -1,0 +1,95 @@
+<?php
+
+namespace App\Services;
+
+use RuntimeException;
+
+/**
+ * Upload direct mobile -> Cloudinary : l'API ne signe que les paramètres d'upload
+ * et construit elle-même les URL des images (jamais d'URL fournie par le client).
+ */
+class CloudinaryService
+{
+    /** Vignette du deck de swipe : ratio 4:5, légère. */
+    private const THUMB_TRANSFORM = 'c_fill,g_auto,w_600,h_750,q_auto,f_webp';
+
+    /** Vue détail : haute définition, plafonnée. */
+    private const FULL_TRANSFORM = 'c_limit,w_1600,h_2000,q_auto:good,f_webp';
+
+    public function isConfigured(): bool
+    {
+        return filled(config('services.cloudinary.cloud_name'))
+            && filled(config('services.cloudinary.api_key'))
+            && filled(config('services.cloudinary.api_secret'));
+    }
+
+    /** Dossier réservé à un vendeur, ex : flipit/items/<user_id>. */
+    public function folderFor(string $userId): string
+    {
+        return trim(config('services.cloudinary.items_folder'), '/').'/'.$userId;
+    }
+
+    /**
+     * Paramètres d'un upload signé (https://cloudinary.com/documentation/authentication_signatures).
+     *
+     * @return array{cloud_name: string, api_key: string, timestamp: int, folder: string, signature: string, upload_url: string}
+     */
+    public function signUpload(string $userId, ?int $timestamp = null): array
+    {
+        if (! $this->isConfigured()) {
+            throw new RuntimeException('Cloudinary n\'est pas configuré.');
+        }
+
+        $params = [
+            'folder' => $this->folderFor($userId),
+            'timestamp' => $timestamp ?? time(),
+        ];
+
+        return [
+            'cloud_name' => config('services.cloudinary.cloud_name'),
+            'api_key' => config('services.cloudinary.api_key'),
+            'timestamp' => $params['timestamp'],
+            'folder' => $params['folder'],
+            'signature' => $this->sign($params),
+            'upload_url' => 'https://api.cloudinary.com/v1_1/'.config('services.cloudinary.cloud_name').'/image/upload',
+        ];
+    }
+
+    /** Un identifiant public est valide s'il se trouve dans le dossier du vendeur. */
+    public function publicIdPattern(string $userId): string
+    {
+        return '/^'.preg_quote($this->folderFor($userId), '/').'\/[A-Za-z0-9_-]{1,100}$/';
+    }
+
+    /**
+     * @return array{public_id: string, thumb_url: string, full_url: string}
+     */
+    public function imageFor(string $publicId): array
+    {
+        return [
+            'public_id' => $publicId,
+            'thumb_url' => $this->url($publicId, self::THUMB_TRANSFORM),
+            'full_url' => $this->url($publicId, self::FULL_TRANSFORM),
+        ];
+    }
+
+    private function url(string $publicId, string $transformation): string
+    {
+        return sprintf(
+            'https://res.cloudinary.com/%s/image/upload/%s/%s',
+            config('services.cloudinary.cloud_name'),
+            $transformation,
+            $publicId
+        );
+    }
+
+    /** SHA-1 des paramètres triés (a=b&c=d) suivis du secret d'API. */
+    private function sign(array $params): string
+    {
+        ksort($params);
+
+        $toSign = collect($params)->map(fn ($v, $k) => "{$k}={$v}")->implode('&');
+
+        return sha1($toSign.config('services.cloudinary.api_secret'));
+    }
+}
