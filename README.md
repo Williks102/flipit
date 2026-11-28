@@ -90,3 +90,11 @@ Les photos sont envoyées **directement du téléphone vers Cloudinary** (elles 
 4. `GET /api/items/{id}` → fiche détaillée avec le vendeur.
 
 **Variables d'environnement** (Render) : `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`. Sans elles, la signature renvoie 503.
+
+## Explore et catégories
+
+`GET /api/explore` (token requis) renvoie :
+- `featured_collections` : collections à la une non expirées, triées par `sort_order` (`title`, `subtitle`, `slug`, `banner_image_url`, `theme_color`). Un tap sur une collection ouvre `GET /api/feed?collection_slug=<slug>`.
+- `categories` : arbre des catégories actives avec `available_count` et `children`. Le compteur correspond au deck réel de l'utilisateur : articles disponibles, hors les siens et hors ceux déjà swipés ; celui d'une catégorie inclut ses sous-catégories. Un tap ouvre `GET /api/feed?category_slug=<slug>`.
+
+Les 6 catégories de la spec sont créées par `CategorySeeder` (lancé à chaque déploiement par `docker/start.sh`, idempotent : il n'écrase jamais une catégorie modifiée ensuite). Les collections se gèrent pour l'instant directement en base.

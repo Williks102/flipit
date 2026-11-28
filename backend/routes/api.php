@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\ExploreController;
 use App\Http\Controllers\FeedController;
 use App\Http\Controllers\ItemController;
 use App\Http\Controllers\SwipeController;
@@ -18,6 +19,7 @@ Route::prefix('auth')->group(function () {
 });
 
 Route::middleware('auth:sanctum')->group(function () {
+    Route::get('explore', [ExploreController::class, 'index']);
     Route::get('feed', [FeedController::class, 'index']);
 
     Route::post('uploads/signature', [UploadController::class, 'signature'])->middleware('throttle:30,1');
