@@ -1,0 +1,34 @@
+# Flipit
+
+App mobile de seconde main à swipe (Côte d'Ivoire). Voir `CLAUDE.md` (règles de dev) et `SPEC.md` (spécifications).
+
+## Initialiser le backend Laravel (une seule fois)
+
+Le dossier `backend/` contient déjà les migrations, le `Dockerfile` et `docker/start.sh`. Il manque le squelette Laravel :
+
+```bash
+# depuis la racine du dépôt
+composer create-project laravel/laravel backend-tmp
+cp -rn backend-tmp/. backend/      # -n : ne pas écraser nos fichiers
+rm -rf backend-tmp
+
+cd backend
+rm database/migrations/0001_01_01_000000_create_users_table.php   # remplacée par la nôtre
+php artisan install:api            # installe Sanctum + routes/api.php
+```
+
+Ensuite :
+
+1. Dans la migration `*_create_personal_access_tokens_table.php` créée par Sanctum, remplacer `$table->morphs('tokenable')` par `$table->uuidMorphs('tokenable')` (les utilisateurs ont des UUID).
+2. Dans `app/Models/User.php` : ajouter le trait `HasUuids`, déclarer `password_hash` dans `$fillable`, et surcharger :
+   ```php
+   public function getAuthPassword() { return $this->password_hash; }
+   ```
+3. Dans `.env` local : `DB_CONNECTION=pgsql`, les identifiants de ta base, `SESSION_DRIVER=file`, `CACHE_STORE=file`, `QUEUE_CONNECTION=sync`.
+4. `php artisan migrate` pour tester en local.
+
+## Déploiement sur Render
+
+1. Render, New, Blueprint, choisir ce dépôt : `render.yaml` crée l'API et la base PostgreSQL.
+2. Renseigner `APP_KEY` (obtenue avec `php artisan key:generate --show`).
+3. Les migrations tournent automatiquement à chaque déploiement (`backend/docker/start.sh`).
