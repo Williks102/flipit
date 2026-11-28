@@ -29,6 +29,7 @@ Ensuite :
 
 ## Déploiement sur Render
 
-1. Render, New, Blueprint, choisir ce dépôt : `render.yaml` crée l'API et la base PostgreSQL.
-2. Renseigner `APP_KEY` (obtenue avec `php artisan key:generate --show`).
-3. Les migrations tournent automatiquement à chaque déploiement (`backend/docker/start.sh`).
+1. Render, New, Blueprint, choisir ce dépôt : `render.yaml` crée l'API.
+2. Créer un projet sur [Neon](https://neon.com) (région la plus proche de Frankfurt) et copier la chaîne de connexion **directe** (hôte sans `-pooler`, avec `sslmode=require`).
+3. Dans Render, renseigner `DB_URL` (chaîne Neon) et `APP_KEY` (obtenue avec `php artisan key:generate --show`).
+4. Les migrations tournent automatiquement à chaque déploiement (`backend/docker/start.sh`).

@@ -15,7 +15,7 @@ Application mobile de **Discovery Commerce / Social Shopping** (hybride entre Vi
 - **Base de Données :** PostgreSQL (avec support `JSONB` et tableaux `TEXT[]`).
 - **Stockage Médias :** Cloudinary (transformation automatique en `.webp` : vignettes légères pour le deck de swipe, HD pour la vue détail).
 - **Paiements :** Paystack (vérification stricte des webhooks via signature `HMAC-SHA512`).
-- **Hébergement backend :** Render (Docker, région Frankfurt) avec PostgreSQL managé, sauvegardes automatiques à activer. Voir `render.yaml`. Les migrations tournent à chaque déploiement (`backend/docker/start.sh`).
+- **Hébergement backend :** Render (Docker, région Frankfurt) avec PostgreSQL hébergé sur **Neon** (chaîne directe dans `DB_URL`, sans `-pooler`, car les migrations tournent au déploiement). Voir `render.yaml`. Les migrations tournent à chaque déploiement (`backend/docker/start.sh`).
 
 ---
 
@@ -42,7 +42,7 @@ Application mobile de **Discovery Commerce / Social Shopping** (hybride entre Vi
 ├── CLAUDE.md
 ├── SPEC.md
 ├── README.md
-├── render.yaml              # Déploiement Render (API + PostgreSQL)
+├── render.yaml              # Déploiement Render (API ; base sur Neon)
 ├── mobile/                  # Application Expo / React Native
 │   ├── app/                 # Routes Expo Router ((tabs)/explore, (tabs)/feed, item/[id], chat/[id])
 │   ├── components/
