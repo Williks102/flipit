@@ -53,3 +53,20 @@ cd backend && php artisan test
 | POST | `/api/auth/logout` | Révoque le token courant (token requis) |
 
 Envoyer le token dans l'en-tête `Authorization: Bearer <token>`.
+
+## API du deck de swipe
+
+Toutes ces routes exigent un token (`Authorization: Bearer <token>`).
+
+| Méthode | Route | Description |
+|---|---|---|
+| GET | `/api/feed` | Lot d'articles à swiper (15 par défaut, 50 max) |
+| POST | `/api/swipes` | Enregistre un swipe : `{ "item_id": "uuid", "action": "like" \| "pass" \| "super_like" }` |
+| DELETE | `/api/swipes/last` | Rewind : annule le dernier `pass` de moins de 5 minutes et renvoie l'article |
+| GET | `/api/wishlist` | Articles likés (`like`, `super_like`) encore disponibles |
+
+**Filtres de `/api/feed`** : `collection_slug`, `category_slug` (sous-catégories incluses), `city`, `commune`, `max_price`, `size`, `limit`, et `exclude[]` (identifiants des cartes déjà dans le deck local, pour éviter les doublons au rechargement des lots).
+
+**Règles du feed** : jamais les articles de l'utilisateur, jamais ceux déjà swipés, uniquement `status = available`. Tri par score `likes_count × 2 + fraîcheur` (la fraîcheur vaut 168 moins l'âge en heures, minimum 0 : l'effet disparaît après 7 jours). Si moins de 5 articles correspondent, la réponse contient `is_exhausted: true` et est complétée par des articles de la même ville marqués `is_similar: true`.
+
+**Swipes** : un second swipe sur le même article remplace le premier. Seul `like` incrémente `likes_count`.
