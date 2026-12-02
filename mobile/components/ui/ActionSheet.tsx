@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Modal, Pressable, Text, View } from 'react-native';
+import { Modal, Platform, Pressable, Text, View } from 'react-native';
 
 import { colors } from '@/lib/theme';
 
@@ -23,7 +23,10 @@ export function ActionSheet({ visible, title, actions, onClose }: { visible: boo
               accessibilityRole="button"
               onPress={() => {
                 onClose();
-                action.onPress();
+                // Sur téléphone, on laisse la feuille finir de se fermer avant d'ouvrir l'appareil photo ou la
+                // galerie ; sur le web, il faut rester dans le geste de l'utilisateur (sélecteur de fichiers).
+                if (Platform.OS === 'web') action.onPress();
+                else setTimeout(action.onPress, 350);
               }}
               className="flex-row items-center gap-3 rounded-xl px-2 py-3.5 active:bg-surface">
               <Ionicons name={action.icon} size={24} color={colors.navy} />
