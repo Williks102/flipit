@@ -14,6 +14,7 @@ Route::prefix('auth')->group(function () {
 
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('me', [AuthController::class, 'me']);
+        Route::patch('me', [AuthController::class, 'updateProfile']);
         Route::post('logout', [AuthController::class, 'logout']);
     });
 });
@@ -24,7 +25,10 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::post('uploads/signature', [UploadController::class, 'signature'])->middleware('throttle:30,1');
     Route::post('items', [ItemController::class, 'store'])->middleware('throttle:20,1');
+    Route::get('me/items', [ItemController::class, 'mine']);
     Route::get('items/{item}', [ItemController::class, 'show'])->whereUuid('item');
+    Route::patch('items/{item}', [ItemController::class, 'update'])->whereUuid('item');
+    Route::delete('items/{item}', [ItemController::class, 'destroy'])->whereUuid('item');
 
     Route::post('swipes', [SwipeController::class, 'store'])->middleware('throttle:240,1');
     Route::delete('swipes/last', [SwipeController::class, 'destroyLast']);
