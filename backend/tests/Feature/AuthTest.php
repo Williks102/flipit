@@ -91,4 +91,18 @@ class AuthTest extends TestCase
 
         $this->assertDatabaseCount('personal_access_tokens', 0);
     }
+
+    /**
+     * Régression : avec SESSION_DRIVER=database et sans table `sessions` (cas de la production), les pages
+     * « web » plantaient en 500. Elles ne doivent dépendre d'aucune session.
+     */
+    public function test_web_pages_do_not_need_the_sessions_table(): void
+    {
+        config(['session.driver' => 'database']);
+        $this->assertFalse(\Illuminate\Support\Facades\Schema::hasTable('sessions'));
+
+        $this->get('/')->assertOk()->assertJsonPath('name', 'Flipit API');
+        $this->get('/payment/return')->assertOk()->assertSee('Retournez dans l’application', false);
+        $this->get('/up')->assertOk();
+    }
 }
