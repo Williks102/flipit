@@ -90,3 +90,43 @@ Les photos sont envoyées **directement du téléphone vers Cloudinary** (elles 
 4. `GET /api/items/{id}` → fiche détaillée avec le vendeur.
 
 **Variables d'environnement** (Render) : `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`. Sans elles, la signature renvoie 503.
+
+## Explore et catégories
+
+`GET /api/explore` (token requis) renvoie :
+- `featured_collections` : collections à la une non expirées, triées par `sort_order` (`title`, `subtitle`, `slug`, `banner_image_url`, `theme_color`). Un tap sur une collection ouvre `GET /api/feed?collection_slug=<slug>`.
+- `categories` : arbre des catégories actives avec `available_count` et `children`. Le compteur correspond au deck réel de l'utilisateur : articles disponibles, hors les siens et hors ceux déjà swipés ; celui d'une catégorie inclut ses sous-catégories. Un tap ouvre `GET /api/feed?category_slug=<slug>`.
+
+Les 6 catégories de la spec sont créées par `CategorySeeder` (lancé à chaque déploiement par `docker/start.sh`, idempotent : il n'écrase jamais une catégorie modifiée ensuite). Les collections se gèrent pour l'instant directement en base.
+
+## Messagerie et offres
+
+Toutes ces routes exigent un token. Seuls l'acheteur et le vendeur d'une conversation y ont accès.
+
+| Méthode | Route | Description |
+|---|---|---|
+| POST | `/api/conversations` | `{ "item_id" }` : crée ou récupère la conversation de l'acheteur autour d'un article |
+| GET | `/api/conversations` | Mes conversations (acheteur ou vendeur), avec le dernier message |
+| GET | `/api/conversations/{id}/messages` | Messages ; `since=<date ISO>` pour le polling (messages plus récents) |
+| POST | `/api/conversations/{id}/messages` | Texte `{ "content" }` ou offre `{ "type": "offer", "offer_amount" }` |
+| PATCH | `/api/messages/{id}/offer` | Le vendeur répond `{ "status": "accepted" \| "rejected" }` |
+
+Règles : seul l'acheteur fait une offre, strictement inférieure au prix, une seule offre en attente à la fois, et uniquement tant que l'article est disponible. Les messages `system` sont créés par le serveur (réponse à une offre, paiement reçu).
+
+## Paiement et séquestre (Paystack)
+
+| Méthode | Route | Description |
+|---|---|---|
+| POST | `/api/orders/checkout` | `{ "item_id" }` : crée la commande et renvoie `authorization_url` (à ouvrir dans une WebView) |
+| GET | `/api/orders` | Mes commandes (`?role=buyer` ou `?role=seller`) |
+| GET | `/api/orders/{id}` | Détail ; le code PIN n'est visible que par l'acheteur |
+| POST | `/api/orders/{id}/confirm-delivery` | `{ "pin": "1234" }` : le **vendeur** saisit le PIN donné par l'acheteur à la remise |
+| POST | `/api/webhooks/paystack` | Webhook Paystack (sans token, signature HMAC-SHA512 obligatoire) |
+
+**Déroulé** : checkout (`pending_payment`, article toujours disponible) → l'acheteur paie → webhook `charge.success` → `paid_in_escrow` et article `reserved`, le vendeur est prévenu dans la conversation → remise en main propre, le vendeur saisit le PIN → `completed`, article `sold`, le vendeur reçoit le **prix de l'article** dans `wallet_balance` (les frais de protection acheteur restent à la plateforme).
+
+**Prix** : celui de l'article, ou la dernière offre acceptée de cet acheteur (jamais plus que le prix affiché). Frais de protection : 5 % + 300 FCFA (`config/flipit.php`). Aucun montant n'est jamais pris du client.
+
+**Sécurité** : le checkout verrouille l'article (`lockForUpdate`) ; le webhook vérifie la signature sur le corps brut avant tout traitement, contrôle montant et devise, et est idempotent ; si deux acheteurs paient le même article, le second est remboursé automatiquement ; le PIN est bloqué après 5 essais erronés par commande.
+
+**Configuration Paystack** : renseigner `PAYSTACK_SECRET_KEY` (et éventuellement `PAYSTACK_CALLBACK_URL`) dans Render, puis déclarer `https://<votre-service>.onrender.com/api/webhooks/paystack` comme URL de webhook dans le tableau de bord Paystack. Commencer avec la clé de test (`sk_test_…`).

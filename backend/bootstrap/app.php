@@ -15,6 +15,10 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         // API pure : pas de redirection vers une page de login, toujours un 401.
         $middleware->redirectGuestsTo(fn () => null);
+
+        $middleware->alias([
+            'paystack.signature' => \App\Http\Middleware\VerifyPaystackSignature::class,
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

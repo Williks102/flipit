@@ -9,6 +9,9 @@ sed -ri "s/<VirtualHost \*:80>/<VirtualHost *:${PORT}>/" /etc/apache2/sites-avai
 # Migrations automatiques à chaque déploiement
 php artisan migrate --force
 
+# Catégories de base (idempotent : firstOrCreate)
+php artisan db:seed --class=CategorySeeder --force
+
 # Caches de production
 php artisan config:cache
 php artisan route:cache
