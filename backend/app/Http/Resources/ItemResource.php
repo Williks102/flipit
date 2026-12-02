@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Services\CloudinaryService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -23,7 +24,13 @@ class ItemResource extends JsonResource
             'commune' => $this->commune,
             'status' => $this->status,
             'tags' => $this->tags,
-            'images' => $this->images,
+            // Les URL sont recalculées depuis l'identifiant Cloudinary : un changement de format de vignette
+            // profite aussi aux articles déjà publiés. Les photos externes (démo) restent telles quelles.
+            'images' => collect($this->images)->map(function ($image) {
+                $cloudinary = app(CloudinaryService::class);
+
+                return isset($image['public_id']) && $cloudinary->owns($image['public_id']) ? $cloudinary->imageFor($image['public_id']) : $image;
+            })->all(),
             'likes_count' => $this->likes_count,
             'category_id' => $this->category_id,
             'created_at' => $this->created_at,

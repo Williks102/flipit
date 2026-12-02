@@ -13,8 +13,9 @@ export function usePrefetchImages(deck: Item[]) {
 
   useEffect(() => {
     const upcoming = deck.slice(1, 1 + PREFETCH_AHEAD);
-    const urls = upcoming
-      .map((item) => item.images[0]?.thumb_url)
+    // 1re photo des cartes suivantes + autres photos de la carte du dessus (pour les faire défiler sans attente)
+    const urls = [...upcoming.map((item) => item.images[0]), ...(deck[0]?.images.slice(1) ?? [])]
+      .map((image) => image?.thumb_url)
       .filter((url): url is string => !!url && !prefetched.current.has(url));
 
     if (urls.length === 0) return;

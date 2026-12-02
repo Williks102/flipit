@@ -63,8 +63,14 @@ export function StatCard({ label, value, tone = 'default', onPress }: { label: s
 
   const content = (
     <View className={`min-h-24 justify-between gap-2 rounded-2xl border p-3 ${palette}`}>
-      <Text className={`text-xs ${tone === 'money' ? 'text-white/70' : 'text-muted'}`}>{label}</Text>
-      <Text className={`text-2xl font-extrabold ${tone === 'money' ? 'text-white' : tone === 'alert' ? 'text-amber-800' : 'text-navy'}`}>{value}</Text>
+      <Text className={`text-xs leading-4 ${tone === 'money' ? 'text-white/70' : 'text-muted'}`}>{label}</Text>
+      <Text
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.6}
+        className={`text-xl font-extrabold ${tone === 'money' ? 'text-white' : tone === 'alert' ? 'text-amber-800' : 'text-navy'}`}>
+        {value}
+      </Text>
     </View>
   );
 
