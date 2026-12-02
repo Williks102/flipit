@@ -38,6 +38,8 @@ class Message extends Model
             'offer_amount' => $this->offer_amount,
             'offer_status' => $this->offer_status,
             'created_at' => $this->created_at,
+            // Pour une offre : date de la réponse du vendeur (elle sert à la durée de validité du prix négocié)
+            'updated_at' => $this->updated_at,
         ];
     }
 }

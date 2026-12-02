@@ -11,6 +11,8 @@ export interface User {
   rating: string;
   reviews_count: number;
   wallet_balance: string;
+  /** Administrateur : donne accès à l'écran Administration (le serveur re-vérifie à chaque requête). */
+  is_admin: boolean;
 }
 
 export interface AuthResponse {
@@ -103,6 +105,8 @@ export interface ChatMessage {
   offer_amount: string | null;
   offer_status: OfferStatus | null;
   created_at: string;
+  /** Pour une offre : date de la réponse du vendeur. */
+  updated_at: string;
 }
 
 export interface ConversationSummary {
@@ -120,6 +124,8 @@ export interface ConversationSummary {
   other_user: { id: string; full_name: string; avatar_url: string | null };
   last_message: ChatMessage | null;
   last_message_at: string;
+  /** Messages de l'autre participant que l'utilisateur n'a pas encore lus. */
+  unread_count: number;
 }
 
 export type OrderStatus =
@@ -129,7 +135,8 @@ export type OrderStatus =
   | 'delivered'
   | 'completed'
   | 'disputed'
-  | 'refunded';
+  | 'refunded'
+  | 'cancelled';
 
 export interface Order {
   id: string;
@@ -147,6 +154,9 @@ export interface Order {
   /** Visible par l'acheteur uniquement, tant que la commande n'est pas terminée. */
   delivery_pin: string | null;
   paystack_reference: string | null;
+  /** Motif du litige ouvert par l'acheteur ou le vendeur. */
+  dispute_reason: string | null;
+  resolution_note: string | null;
   created_at: string;
   completed_at: string | null;
 }
@@ -162,4 +172,108 @@ export interface Quote {
   list_price: number;
   /** true quand le prix est celui d'une offre acceptée, inférieur au prix affiché. */
   negotiated: boolean;
+}
+
+// ---------- Administration ----------
+
+export interface AdminStats {
+  users: { total: number; new_last_7_days: number; blocked: number };
+  items: { available: number; reserved: number; sold: number };
+  orders: Record<OrderStatus, number>;
+  money: { currency: string; in_escrow: number; sales_volume: number; platform_fees: number; sellers_wallets: number };
+  attention: { disputed_orders: number; stuck_orders: number; stuck_after_days: number };
+}
+
+export interface AdminParty {
+  id: string;
+  full_name: string;
+  email: string;
+  phone: string;
+}
+
+export interface AdminOrder {
+  id: string;
+  status: OrderStatus;
+  is_stuck: boolean;
+  item: { id: string; title: string; thumb_url: string | null };
+  buyer: AdminParty | null;
+  seller: AdminParty | null;
+  item_price: string;
+  buyer_protection_fee: string;
+  total_paid: string;
+  currency: string;
+  paystack_reference: string | null;
+  dispute_reason: string | null;
+  disputed_at: string | null;
+  resolution_note: string | null;
+  pin_locked: boolean;
+  created_at: string;
+  completed_at: string | null;
+}
+
+export interface AdminUser {
+  id: string;
+  full_name: string;
+  email: string;
+  phone: string;
+  city: string;
+  commune: string | null;
+  rating: string;
+  wallet_balance: string;
+  is_admin: boolean;
+  blocked_at: string | null;
+  items_count: number | null;
+  created_at: string;
+}
+
+export interface AdminItem {
+  id: string;
+  title: string;
+  price: string;
+  currency: string;
+  status: ItemStatus;
+  city: string;
+  thumb_url: string | null;
+  seller: { id: string; full_name: string; email: string } | null;
+  created_at: string;
+}
+
+export interface AdminCollection {
+  id: number;
+  title: string;
+  subtitle: string | null;
+  slug: string;
+  banner_image_url: string;
+  theme_color: string;
+  filter_rules: { category_ids?: number[]; max_price?: number; tags?: string[]; conditions?: ItemCondition[] };
+  is_featured: boolean;
+  expires_at: string | null;
+  sort_order: number;
+  is_expired: boolean;
+}
+
+export interface AdminCategory {
+  id: number;
+  parent_id: number | null;
+  name: string;
+  slug: string;
+  cover_image_url: string | null;
+  sort_order: number;
+  is_active: boolean;
+  items_count: number;
+}
+
+export interface AuditEntry {
+  id: string;
+  admin: string | null;
+  action: string;
+  target_type: string;
+  target_id: string;
+  details: Record<string, unknown> | null;
+  created_at: string;
+}
+
+export interface Page<T> {
+  data: T[];
+  meta: { current_page: number; last_page: number; total: number };
 }

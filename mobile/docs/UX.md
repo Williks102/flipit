@@ -61,13 +61,24 @@ Accessible par le bouton **Vendre** (Explore), la ligne « Vendre un article » 
 - **Validation** : les erreurs s'affichent sous le champ concerné, en français, et disparaissent dès que le champ est corrigé. Les erreurs renvoyées par le serveur sont affichées au même endroit, et la saisie est conservée.
 - **Publication** : bouton désactivé tant qu'une photo est en cours d'envoi ; succès → « Votre article est en ligne » et ouverture de la fiche.
 
+### Messages non lus
+
+Une pastille orange sur l'onglet **Messages** indique le nombre de messages non lus (« 9+ » au-delà), mise à jour toutes les 15 s. Dans la liste, une conversation non lue est en gras avec son compteur. Ouvrir la conversation la marque lue ; un message reçu pendant qu'elle est ouverte est lu aussitôt (interrogation toutes les 4 s). Répondre vaut lecture.
+
+### Un problème avec une commande
+
+Sur une commande payée, un encadré « Un problème ? » propose : **Annuler la vente** (vendeur : l'acheteur est remboursé, l'article est remis en vente) et **Signaler un problème** (les deux : motif de 10 caractères minimum, remise suspendue, PIN masqué, l'équipe tranche). Une offre acceptée n'est valable que 24 h : le chat l'indique.
+
+### Administration
+
+Ligne **Administration** du Profil, visible du seul administrateur (les autres sont renvoyés au Profil). Sections : tableau de bord (litiges, commandes bloquées, argent en séquestre), commandes (rembourser l'acheteur, valider la vente et payer le vendeur, débloquer le PIN), utilisateurs (suspendre/réactiver), articles (retirer), collections Explore (créer, masquer, modifier, supprimer), catégories, journal des décisions. Chaque décision grave passe par une feuille qui exige une raison.
+
 ### À venir (ordre prévu)
 
 | Écran | Emplacement prévu | Dépend de |
 |---|---|---|
 | Super like → « Acheter maintenant / Faire une offre » | Fenêtre modale depuis le deck | Achat et chat (prêts) |
 | Retrait du portefeuille vendeur | Profil → portefeuille | Transferts Paystack (compte validé) |
-| Litige, annulation, remboursement à la demande | Écran de la commande | Règles métier à définir |
 | Notifications (nouveau message, paiement reçu) | — | Notifications push |
 
 ## 3. Identité visuelle

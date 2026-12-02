@@ -19,6 +19,12 @@ export const chatService = {
   send: (id: string, message: OutgoingMessage) =>
     api<{ data: ChatMessage }>(`/conversations/${id}/messages`, { method: 'POST', body: message }).then((r) => r.data),
 
+  /** Marque la conversation comme lue pour l'utilisateur. */
+  markRead: (id: string) => api<{ data: { unread_count: number } }>(`/conversations/${id}/read`, { method: 'POST' }),
+
+  /** Total de messages non lus (pastille de l'onglet Messages). */
+  unread: () => api<{ data: { messages: number; conversations: number } }>('/conversations/unread').then((r) => r.data),
+
   respondToOffer: (messageId: string, status: Exclude<OfferStatus, 'pending'>) =>
     api<{ data: ChatMessage }>(`/messages/${messageId}/offer`, { method: 'PATCH', body: { status } }).then((r) => r.data),
 };
