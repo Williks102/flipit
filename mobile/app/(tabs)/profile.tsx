@@ -46,6 +46,7 @@ export default function ProfileScreen() {
         </View>
 
         <View className="overflow-hidden rounded-2xl border border-line">
+          <MenuRow icon="add-circle-outline" label="Vendre un article" onPress={() => router.push('/sell')} />
           <MenuRow icon="pricetags-outline" label="Mes articles" onPress={() => router.push('/my-items')} />
           <MenuRow icon="heart-outline" label="Mes favoris" onPress={() => router.navigate('/favorites')} last />
         </View>

@@ -1,5 +1,6 @@
+import { Ionicons } from '@expo/vector-icons';
 import { router, Stack } from 'expo-router';
-import { FlatList, RefreshControl, View } from 'react-native';
+import { FlatList, Pressable, RefreshControl, View } from 'react-native';
 
 import { ItemRow } from '@/components/items/ItemRow';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -13,7 +14,16 @@ export default function MyItemsScreen() {
 
   return (
     <View className="flex-1 bg-white">
-      <Stack.Screen options={{ title: 'Mes articles' }} />
+      <Stack.Screen
+        options={{
+          title: 'Mes articles',
+          headerRight: () => (
+            <Pressable accessibilityRole="button" accessibilityLabel="Vendre un article" hitSlop={8} onPress={() => router.push('/sell')}>
+              <Ionicons name="add-circle" size={28} color={colors.brand} />
+            </Pressable>
+          ),
+        }}
+      />
 
       {isLoading ? (
         <LoadingView />
@@ -23,7 +33,9 @@ export default function MyItemsScreen() {
         <EmptyState
           icon="pricetags-outline"
           title="Rien en vente pour l’instant"
-          message="Les articles que vous mettrez en vente apparaîtront ici, avec leur statut. La publication depuis l’application arrive bientôt."
+          message="Les articles que vous mettrez en vente apparaîtront ici, avec leur statut."
+          actionLabel="Publier un article"
+          onAction={() => router.push('/sell')}
         />
       ) : (
         <FlatList

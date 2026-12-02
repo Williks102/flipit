@@ -39,6 +39,10 @@ function RootNavigator() {
           options={{ headerShown: true, title: '', headerBackTitle: 'Retour', headerTintColor: colors.navy }}
         />
         <Stack.Screen
+          name="sell"
+          options={{ headerShown: true, title: 'Vendre un article', presentation: 'modal', headerBackTitle: 'Annuler', headerTintColor: colors.navy }}
+        />
+        <Stack.Screen
           name="my-items"
           options={{ headerShown: true, title: 'Mes articles', headerBackTitle: 'Retour', headerTintColor: colors.navy }}
         />

@@ -26,6 +26,7 @@ Racine (pile)
     │   └── Profil            identité, portefeuille, accès à Mes articles
     ├── item/[id]             fiche article : Discuter / Faire une offre
     ├── chat/[id]             conversation : messages, offres, réponse du vendeur
+    ├── sell                  publier un article (modale)
     └── my-items              Mes articles et leur statut
 ```
 
@@ -38,11 +39,19 @@ Parcours principal : **Explore → (catégorie) → Swipe → like → toast « 
 3. **Règles** : une seule offre en attente à la fois, strictement inférieure au prix, uniquement par l'acheteur et tant que l'article est disponible. Une offre acceptée devient le prix de la commande au moment de l'achat.
 4. **Achat** (à venir) : bouton « Acheter » (au prix affiché, ou au prix négocié) → paiement Paystack → séquestre → remise en main propre → le vendeur saisit le PIN de l'acheteur.
 
+### Publier un article
+
+Accessible par le bouton **Vendre** (Explore), la ligne « Vendre un article » (Profil) et le « + » de Mes articles. Un seul écran, de haut en bas : photos, titre, catégorie, prix, état, taille/marque, description, mots-clés, lieu.
+
+- **Photos** (1 à 8) : « Prendre une photo » ou « Choisir dans la galerie ». Chaque photo est **réduite (1600 px max) et compressée** (une photo de téléphone pèse 4 à 12 Mo) puis envoyée **directement à Cloudinary** dès qu'elle est choisie, pendant que le vendeur remplit le formulaire. En cas d'échec, la photo propose « Réessayer ». La première photo est la couverture (touchez une autre photo pour la mettre en couverture).
+- **Prix** : chiffres uniquement ; un rappel indique ce que le vendeur recevra (le prix entier : les frais de protection sont payés par l'acheteur).
+- **Validation** : les erreurs s'affichent sous le champ concerné, en français, et disparaissent dès que le champ est corrigé. Les erreurs renvoyées par le serveur sont affichées au même endroit, et la saisie est conservée.
+- **Publication** : bouton désactivé tant qu'une photo est en cours d'envoi ; succès → « Votre article est en ligne » et ouverture de la fiche.
+
 ### À venir (ordre prévu)
 
 | Écran | Emplacement prévu | Dépend de |
 |---|---|---|
-| Publier un article | Bouton « Vendre » dans Mes articles et dans Explore | Upload Cloudinary |
 | Achat, paiement, suivi de commande, saisie du PIN | Bouton « Acheter » sur la fiche article et dans le chat après une offre acceptée, écran `orders/[id]` | API commandes (prête), WebView Paystack |
 | Super like → « Acheter maintenant / Faire une offre » | Fenêtre modale depuis le deck | Achat et chat |
 
@@ -90,4 +99,5 @@ Composants métier : `components/swipe/` (deck, carte, boutons), `components/exp
 - **Rewind** : annule le dernier « Passer » (5 minutes maximum).
 - **Favoris et compteurs d'Explore** sont actualisés dès que le swipe est enregistré côté serveur.
 - **Erreurs réseau** : jamais de blocage ; message clair et bouton « Réessayer » ; un swipe qui échoue est retenté 4 fois avant d'avertir l'utilisateur.
+- **Photos** : jamais de photo brute envoyée ; réduction avant envoi, envoi en arrière-plan, 2 envois simultanés au maximum pour ménager la connexion.
 - **Accessibilité** : tout élément interactif a un `accessibilityRole` et un libellé ; les boutons d'action ont une zone de toucher d'au moins 48 px.

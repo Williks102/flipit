@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CategoryGrid } from '@/components/explore/CategoryGrid';
 import { CollectionBanner } from '@/components/explore/CollectionBanner';
+import { Button } from '@/components/ui/Button';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { LoadingView } from '@/components/ui/LoadingView';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
@@ -24,7 +25,14 @@ export default function ExploreScreen() {
       <ScrollView
         contentContainerClassName="gap-6 pb-6"
         refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} tintColor={colors.brand} />}>
-        <ScreenHeader subtitle="Choisissez un univers, puis swipez" />
+        <ScreenHeader
+          subtitle="Choisissez un univers, puis swipez"
+          right={
+            <View>
+              <Button title="Vendre" icon="add-circle-outline" size="sm" onPress={() => router.push('/sell')} />
+            </View>
+          }
+        />
 
         {data.featured_collections.length > 0 ? (
           <View className="gap-3">
