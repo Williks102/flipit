@@ -43,7 +43,7 @@ class PaystackService
             'amount' => self::toSubunit($amount),
             'currency' => config('flipit.currency'),
             'reference' => $reference,
-            'callback_url' => config('services.paystack.callback_url'),
+            'callback_url' => config('services.paystack.callback_url') ?: url('/payment/return'),
             'metadata' => $metadata ?: null,
         ], fn ($v) => $v !== null);
 

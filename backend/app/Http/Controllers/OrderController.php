@@ -41,10 +41,10 @@ class OrderController extends Controller
                 return ['error' => ["Cet article n'est plus disponible.", 409]];
             }
 
-            // XOF : montants entiers (Paystack ignore la partie décimale)
-            $price = (int) round($this->negotiatedPrice($item, $buyer->id));
-            $protection = (int) round($price * config('flipit.buyer_protection_percent') / 100 + config('flipit.buyer_protection_flat'));
-            $delivery = (int) config('flipit.delivery_fee');
+            $amounts = $this->amountsFor($item, $buyer->id);
+            $price = $amounts['item_price'];
+            $protection = $amounts['buyer_protection_fee'];
+            $delivery = $amounts['delivery_fee'];
 
             $order = Order::create([
                 'item_id' => $item->id,
@@ -84,7 +84,7 @@ class OrderController extends Controller
         }
 
         return response()->json([
-            'data' => $this->present($order->load('item:id,title,images'), $buyer->id),
+            'data' => $this->present($order->load(['item:id,title,images', 'buyer:id,full_name,avatar_url', 'seller:id,full_name,avatar_url']), $buyer->id),
             'authorization_url' => $transaction['authorization_url'],
             'reference' => $order->paystack_reference,
         ], 201);
@@ -95,7 +95,7 @@ class OrderController extends Controller
         $userId = $request->user()->id;
 
         $orders = Order::query()
-            ->with('item:id,title,images')
+            ->with(['item:id,title,images', 'buyer:id,full_name,avatar_url', 'seller:id,full_name,avatar_url'])
             ->where(fn ($q) => $q->where('buyer_id', $userId)->orWhere('seller_id', $userId))
             ->when($request->query('role') === 'buyer', fn ($q) => $q->where('buyer_id', $userId))
             ->when($request->query('role') === 'seller', fn ($q) => $q->where('seller_id', $userId))
@@ -116,7 +116,7 @@ class OrderController extends Controller
             return response()->json(['message' => "Cette commande ne vous concerne pas."], 403);
         }
 
-        return response()->json(['data' => $this->present($order->load('item:id,title,images'), $userId)]);
+        return response()->json(['data' => $this->present($order->load(['item:id,title,images', 'buyer:id,full_name,avatar_url', 'seller:id,full_name,avatar_url']), $userId)]);
     }
 
     /**
@@ -176,7 +176,57 @@ class OrderController extends Controller
 
         RateLimiter::clear($key);
 
-        return response()->json(['data' => $this->present($result['order']->load('item:id,title,images'), $user->id)]);
+        return response()->json(['data' => $this->present($result['order']->load(['item:id,title,images', 'buyer:id,full_name,avatar_url', 'seller:id,full_name,avatar_url']), $user->id)]);
+    }
+
+    /**
+     * Aperçu du prix avant paiement : exactement les montants que le checkout facturerait
+     * (prix négocié compris), sans créer de commande.
+     */
+    public function quote(Request $request): JsonResponse
+    {
+        $data = $request->validate(['item_id' => ['required', 'uuid', 'exists:items,id']], [
+            'item_id.required' => "L'article est obligatoire.",
+            'item_id.exists' => "Cet article n'existe pas.",
+        ]);
+
+        $buyer = $request->user();
+        $item = Item::findOrFail($data['item_id']);
+
+        if ($item->seller_id === $buyer->id) {
+            return response()->json(['message' => 'Vous ne pouvez pas acheter votre propre article.'], 422);
+        }
+        if ($item->status !== 'available') {
+            return response()->json(['message' => "Cet article n'est plus disponible."], 409);
+        }
+
+        $amounts = $this->amountsFor($item, $buyer->id);
+
+        return response()->json(['data' => $amounts + [
+            'item_id' => $item->id,
+            'currency' => config('flipit.currency'),
+            'list_price' => (int) round((float) $item->price),
+            'negotiated' => $amounts['item_price'] < (int) round((float) $item->price),
+        ]]);
+    }
+
+    /**
+     * Montants d'une commande. XOF : montants entiers (Paystack ignore la partie décimale).
+     *
+     * @return array{item_price: int, buyer_protection_fee: int, delivery_fee: int, total: int}
+     */
+    private function amountsFor(Item $item, string $buyerId): array
+    {
+        $price = (int) round($this->negotiatedPrice($item, $buyerId));
+        $protection = (int) round($price * config('flipit.buyer_protection_percent') / 100 + config('flipit.buyer_protection_flat'));
+        $delivery = (int) config('flipit.delivery_fee');
+
+        return [
+            'item_price' => $price,
+            'buyer_protection_fee' => $protection,
+            'delivery_fee' => $delivery,
+            'total' => $price + $protection + $delivery,
+        ];
     }
 
     /** Prix négocié : dernière offre acceptée de l'acheteur sur cet article, sans jamais dépasser le prix affiché. */
@@ -197,9 +247,13 @@ class OrderController extends Controller
     {
         $isBuyer = $order->buyer_id === $viewerId;
 
+        $other = $isBuyer ? $order->seller : $order->buyer;
+
         return [
             'id' => $order->id,
             'role' => $isBuyer ? 'buyer' : 'seller',
+            // L'autre partie : le vendeur pour l'acheteur, l'acheteur pour le vendeur (jamais ses coordonnées)
+            'counterpart' => $other ? ['id' => $other->id, 'full_name' => $other->full_name, 'avatar_url' => $other->avatar_url] : null,
             'status' => $order->status,
             'item' => [
                 'id' => $order->item->id,
