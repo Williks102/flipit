@@ -1,0 +1,97 @@
+<?php
+
+namespace App\Services;
+
+use App\Exceptions\PaystackException;
+use App\Models\Conversation;
+use App\Models\Item;
+use App\Models\Order;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Règlement d'une commande payée : tous les moyens de sortir du séquestre passent par ici,
+ * pour que l'argent, la commande et l'article restent toujours cohérents.
+ *
+ * - release : la vente aboutit (code PIN saisi, ou décision de l'administrateur) : le vendeur est crédité ;
+ * - refund  : la vente n'aboutit pas : l'acheteur est remboursé et l'article est de nouveau en vente.
+ */
+class OrderSettlement
+{
+    public function __construct(private readonly PaystackService $paystack) {}
+
+    /**
+     * Termine la vente. Doit être appelé sur une commande déjà verrouillée (lockForUpdate) dans une transaction.
+     */
+    public function completeLocked(Order $locked, ?string $note = null): Order
+    {
+        $locked->update([
+            'status' => 'completed',
+            'completed_at' => now(),
+            'pin_attempts' => 0,
+            'pin_locked_until' => null,
+            'resolution_note' => $note,
+        ]);
+        Item::whereKey($locked->item_id)->lockForUpdate()->update(['status' => 'sold']);
+        // Le vendeur reçoit le prix de l'article ; les frais de protection restent à la plateforme
+        User::whereKey($locked->seller_id)->increment('wallet_balance', $locked->item_price);
+
+        return $locked;
+    }
+
+    /** Décision de l'administrateur : le vendeur est payé sans saisie du PIN. */
+    public function release(Order $order, string $note): Order
+    {
+        return DB::transaction(function () use ($order, $note) {
+            $locked = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+
+            if (! in_array($locked->status, Order::REFUNDABLE_STATUSES, true)) {
+                throw ValidationException::withMessages(['order' => ["Cette commande n'est plus en attente de règlement."]]);
+            }
+
+            $this->completeLocked($locked, $note);
+            $this->say($locked, 'Vente validée par notre équipe : le vendeur est payé.');
+
+            return $locked;
+        });
+    }
+
+    /**
+     * Rembourse l'acheteur et remet l'article en vente.
+     *
+     * @throws PaystackException si Paystack refuse : rien n'est alors modifié
+     * @throws ValidationException si la commande n'est plus remboursable
+     */
+    public function refund(Order $order, string $note, string $announcement = "La commande est annulée : l'acheteur est remboursé."): Order
+    {
+        return DB::transaction(function () use ($order, $note, $announcement) {
+            $locked = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+
+            if (! in_array($locked->status, Order::REFUNDABLE_STATUSES, true)) {
+                throw ValidationException::withMessages(['order' => ["Cette commande n'est plus en attente de règlement."]]);
+            }
+
+            // D'abord Paystack : si le remboursement échoue, la transaction est annulée et rien ne change
+            $this->paystack->refund($locked->paystack_reference);
+
+            $locked->update(['status' => 'refunded', 'resolution_note' => $note]);
+            Item::whereKey($locked->item_id)->lockForUpdate()->update(['status' => 'available']);
+            $this->say($locked, $announcement);
+
+            return $locked;
+        });
+    }
+
+    /** Message système dans la conversation de l'article : les deux parties sont informées. */
+    private function say(Order $order, string $content): void
+    {
+        $conversation = Conversation::firstOrCreate(
+            ['item_id' => $order->item_id, 'buyer_id' => $order->buyer_id],
+            ['seller_id' => $order->seller_id, 'last_message_at' => now()],
+        );
+
+        $conversation->messages()->create(['sender_id' => $order->seller_id, 'type' => 'system', 'content' => $content]);
+        $conversation->update(['last_message_at' => now()]);
+    }
+}

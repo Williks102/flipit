@@ -9,6 +9,7 @@ use App\Models\Item;
 use App\Services\CloudinaryService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class ItemController extends Controller
 {
@@ -84,16 +85,40 @@ class ItemController extends Controller
 
     public function destroy(Request $request, Item $item): JsonResponse
     {
-        if ($response = $this->denyUnlessEditableBySeller($request, $item)) {
-            return $response;
-        }
+        $user = $request->user();
 
-        // Les commandes référencent l'article : on ne supprime pas un article qui a une histoire de paiement.
-        if ($item->orders()->exists()) {
-            return response()->json(['message' => 'Cet article est lié à une commande et ne peut pas être supprimé.'], 422);
-        }
+        // Tout se décide sous le verrou de l'article : un paiement qui démarre en même temps ne peut pas
+        // s'intercaler entre la vérification et la suppression (le checkout verrouille la même ligne).
+        $result = DB::transaction(function () use ($item, $user) {
+            $locked = Item::query()->whereKey($item->id)->lockForUpdate()->first();
 
-        $item->delete();
+            if (! $locked) {
+                return ['error' => ['Cet article n’existe plus.', 404]];
+            }
+            if ($locked->seller_id !== $user->id) {
+                return ['error' => ["Vous n'êtes pas le vendeur de cet article.", 403]];
+            }
+            if ($locked->status !== 'available') {
+                return ['error' => ["Cet article n'est plus disponible : il ne peut plus être supprimé.", 422]];
+            }
+
+            // Seuls les paiements réels (ou remboursés) bloquent. Les commandes jamais payées (paiement abandonné,
+            // initialisation échouée) sont supprimées avec l'article : si l'une d'elles était payée plus tard,
+            // le webhook rembourserait l'acheteur (paiement sans commande).
+            $blocking = $locked->orders()->whereNotIn('status', ['pending_payment', 'cancelled'])->exists();
+            if ($blocking) {
+                return ['error' => ['Cet article est lié à une commande et ne peut pas être supprimé.', 422]];
+            }
+
+            $locked->orders()->whereIn('status', ['pending_payment', 'cancelled'])->delete();
+            $locked->delete();
+
+            return ['ok' => true];
+        });
+
+        if (isset($result['error'])) {
+            return response()->json(['message' => $result['error'][0]], $result['error'][1]);
+        }
 
         return response()->json(['message' => 'Article supprimé.']);
     }

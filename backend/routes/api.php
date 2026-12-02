@@ -48,6 +48,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('orders/checkout', [OrderController::class, 'checkout'])->middleware('throttle:10,1');
     Route::get('orders', [OrderController::class, 'index']);
     Route::get('orders/{order}', [OrderController::class, 'show'])->whereUuid('order');
+    Route::post('orders/{order}/cancel', [OrderController::class, 'cancel'])->whereUuid('order')->middleware('throttle:10,1');
+    Route::post('orders/{order}/dispute', [OrderController::class, 'dispute'])->whereUuid('order')->middleware('throttle:10,1');
     Route::post('orders/{order}/confirm-delivery', [OrderController::class, 'confirmDelivery'])
         ->whereUuid('order')->middleware('throttle:30,1');
 

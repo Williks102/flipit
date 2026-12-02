@@ -20,4 +20,9 @@ return [
     */
     'pin_max_attempts' => 5,
     'pin_lockout_minutes' => 60,
+
+    /*
+    | Une offre acceptée n'est valable que ce nombre d'heures après l'acceptation.
+    */
+    'offer_validity_hours' => (int) env('OFFER_VALIDITY_HOURS', 24),
 ];

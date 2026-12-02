@@ -34,8 +34,10 @@ class SwipeController extends Controller
                 ->where('item_id', $itemId)
                 ->value('action');
 
-            // Seul 'like' incrémente likes_count (spec 3.2)
-            $delta = (int) ($action === 'like') - (int) ($previous === 'like');
+            // 'like' et 'super_like' sont tous deux des likes (la wishlist les traite pareil) : passer de l'un
+            // à l'autre ne doit pas faire baisser le compteur ni le rang de l'article
+            $isLike = fn (?string $a) => in_array($a, ['like', 'super_like'], true);
+            $delta = (int) $isLike($action) - (int) $isLike($previous);
 
             Swipe::upsert(
                 [['user_id' => $user->id, 'item_id' => $itemId, 'action' => $action, 'created_at' => now()]],

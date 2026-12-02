@@ -88,18 +88,39 @@ class ItemManagementTest extends TestCase
         $this->assertDatabaseMissing('items', ['id' => $item->id]);
     }
 
-    public function test_item_with_an_order_cannot_be_deleted(): void
+    private function orderFor(Item $item, User $buyer, string $status): Order
+    {
+        return Order::create([
+            'item_id' => $item->id, 'buyer_id' => $buyer->id, 'seller_id' => $item->seller_id,
+            'item_price' => 1000, 'buyer_protection_fee' => 350, 'total_paid' => 1350, 'status' => $status,
+            'paystack_reference' => 'flip-'.fake()->unique()->lexify('????????'),
+        ]);
+    }
+
+    public function test_item_with_a_paid_or_refunded_order_cannot_be_deleted(): void
     {
         $me = User::factory()->create();
-        $buyer = User::factory()->create();
-        $item = Item::factory()->create(['seller_id' => $me->id]);
-        Order::create([
-            'item_id' => $item->id, 'buyer_id' => $buyer->id, 'seller_id' => $me->id,
-            'item_price' => 1000, 'buyer_protection_fee' => 350, 'total_paid' => 1350,
-        ]);
 
-        $this->actingAs($me)->deleteJson("/api/items/{$item->id}")->assertUnprocessable();
-        $this->assertDatabaseHas('items', ['id' => $item->id]);
+        foreach (['paid_in_escrow', 'disputed', 'completed', 'refunded'] as $status) {
+            $item = Item::factory()->create(['seller_id' => $me->id]);
+            $this->orderFor($item, User::factory()->create(), $status);
+
+            $this->actingAs($me)->deleteJson("/api/items/{$item->id}")->assertUnprocessable();
+            $this->assertDatabaseHas('items', ['id' => $item->id]);
+        }
+    }
+
+    public function test_abandoned_orders_do_not_prevent_deleting_an_item_and_are_removed_with_it(): void
+    {
+        $me = User::factory()->create();
+        $item = Item::factory()->create(['seller_id' => $me->id]);
+        $this->orderFor($item, User::factory()->create(), 'pending_payment');
+        $this->orderFor($item, User::factory()->create(), 'cancelled');
+
+        $this->actingAs($me)->deleteJson("/api/items/{$item->id}")->assertOk();
+
+        $this->assertDatabaseMissing('items', ['id' => $item->id]);
+        $this->assertDatabaseCount('orders', 0);
     }
 
     public function test_me_items_lists_only_own_items_with_optional_status_filter(): void
