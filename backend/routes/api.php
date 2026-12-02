@@ -1,9 +1,11 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\ConversationController;
 use App\Http\Controllers\ExploreController;
 use App\Http\Controllers\FeedController;
 use App\Http\Controllers\ItemController;
+use App\Http\Controllers\OfferController;
 use App\Http\Controllers\SwipeController;
 use App\Http\Controllers\UploadController;
 use Illuminate\Support\Facades\Route;
@@ -33,6 +35,13 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('swipes', [SwipeController::class, 'store'])->middleware('throttle:240,1');
     Route::delete('swipes/last', [SwipeController::class, 'destroyLast']);
     Route::get('wishlist', [SwipeController::class, 'wishlist']);
+
+    Route::post('conversations', [ConversationController::class, 'store'])->middleware('throttle:60,1');
+    Route::get('conversations', [ConversationController::class, 'index']);
+    Route::get('conversations/{conversation}/messages', [ConversationController::class, 'messages'])->whereUuid('conversation');
+    Route::post('conversations/{conversation}/messages', [ConversationController::class, 'sendMessage'])
+        ->whereUuid('conversation')->middleware('throttle:120,1');
+    Route::patch('messages/{message}/offer', [OfferController::class, 'respond'])->whereUuid('message');
 });
 
 Route::middleware('auth:sanctum')->get('/user', fn (\Illuminate\Http\Request $request) => $request->user());
