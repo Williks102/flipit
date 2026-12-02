@@ -17,6 +17,8 @@ interface AuthContextValue {
   signOut: () => Promise<void>;
   /** Relance le chargement de la session (après une erreur réseau). */
   retry: () => void;
+  /** Recharge le profil (ex. solde du portefeuille après une vente). */
+  refreshUser: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -100,6 +102,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await resetLocalSession();
       },
       retry: () => void loadSession(),
+      refreshUser: async () => {
+        try {
+          const { user: me } = await authService.me();
+          setUser(me);
+        } catch {
+          // sans importance : le solde sera rechargé à la prochaine ouverture
+        }
+      },
     }),
     [status, user, errorMessage, startSession, resetLocalSession, loadSession],
   );

@@ -153,12 +153,20 @@ export default function ItemScreen() {
       ) : item.status !== 'available' ? (
         <Text className="text-center text-sm text-muted">Cet article n’est plus disponible.</Text>
       ) : (
-        <View className="flex-row gap-3">
-          <View className="flex-1">
-            <Button title="Discuter" icon="chatbubble-ellipses-outline" variant="secondary" onPress={openChat} loading={opening} />
-          </View>
-          <View className="flex-1">
-            <Button title="Faire une offre" icon="pricetag-outline" onPress={() => setOfferOpen(true)} disabled={opening} />
+        <View className="gap-2">
+          <Button
+            title={`Acheter · ${formatPrice(item.price, item.currency)}`}
+            icon="bag-handle-outline"
+            onPress={() => router.push({ pathname: '/checkout/[itemId]', params: { itemId: item.id } })}
+            disabled={opening}
+          />
+          <View className="flex-row gap-3">
+            <View className="flex-1">
+              <Button title="Discuter" icon="chatbubble-ellipses-outline" variant="secondary" size="sm" onPress={openChat} loading={opening} />
+            </View>
+            <View className="flex-1">
+              <Button title="Faire une offre" icon="pricetag-outline" variant="secondary" size="sm" onPress={() => setOfferOpen(true)} disabled={opening} />
+            </View>
           </View>
         </View>
       )}

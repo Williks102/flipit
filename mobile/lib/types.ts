@@ -121,3 +121,45 @@ export interface ConversationSummary {
   last_message: ChatMessage | null;
   last_message_at: string;
 }
+
+export type OrderStatus =
+  | 'pending_payment'
+  | 'paid_in_escrow'
+  | 'shipped'
+  | 'delivered'
+  | 'completed'
+  | 'disputed'
+  | 'refunded';
+
+export interface Order {
+  id: string;
+  /** Rôle de l'utilisateur dans CETTE commande. */
+  role: 'buyer' | 'seller';
+  status: OrderStatus;
+  /** L'autre partie : le vendeur pour l'acheteur, l'acheteur pour le vendeur. */
+  counterpart: { id: string; full_name: string; avatar_url: string | null } | null;
+  item: { id: string; title: string; thumb_url: string | null };
+  item_price: string;
+  buyer_protection_fee: string;
+  delivery_fee: string;
+  total_paid: string;
+  currency: string;
+  /** Visible par l'acheteur uniquement, tant que la commande n'est pas terminée. */
+  delivery_pin: string | null;
+  paystack_reference: string | null;
+  created_at: string;
+  completed_at: string | null;
+}
+
+/** Aperçu du prix avant paiement : exactement ce que le paiement facturera. */
+export interface Quote {
+  item_id: string;
+  item_price: number;
+  buyer_protection_fee: number;
+  delivery_fee: number;
+  total: number;
+  currency: string;
+  list_price: number;
+  /** true quand le prix est celui d'une offre acceptée, inférieur au prix affiché. */
+  negotiated: boolean;
+}

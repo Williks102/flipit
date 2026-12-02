@@ -27,6 +27,9 @@ Racine (pile)
     ├── item/[id]             fiche article : Discuter / Faire une offre
     ├── chat/[id]             conversation : messages, offres, réponse du vendeur
     ├── sell                  publier un article (modale)
+    ├── checkout/[itemId]     récapitulatif et paiement
+    ├── orders/index          Mes commandes (achats / ventes)
+    ├── orders/[id]           suivi d'une commande : PIN de l'acheteur, saisie du PIN par le vendeur
     └── my-items              Mes articles et leur statut
 ```
 
@@ -37,7 +40,17 @@ Parcours principal : **Explore → (catégorie) → Swipe → like → toast « 
 1. **Fiche article** : en bas, deux actions pour l'acheteur : **Discuter** (ouvre ou retrouve la conversation) et **Faire une offre** (fenêtre avec 3 montants suggérés à 90 / 80 / 70 % du prix, ou un montant libre). Sur son propre article : « C'est votre article » ; sur un article réservé ou vendu : « N'est plus disponible ».
 2. **Chat** : l'acheteur envoie un message ou une offre ; le vendeur voit « Offre reçue » avec **Accepter** / **Refuser**. L'écran s'actualise tout seul toutes les 4 secondes (pas de temps réel côté serveur). Le serveur ajoute un message système (« Offre acceptée. »).
 3. **Règles** : une seule offre en attente à la fois, strictement inférieure au prix, uniquement par l'acheteur et tant que l'article est disponible. Une offre acceptée devient le prix de la commande au moment de l'achat.
-4. **Achat** (à venir) : bouton « Acheter » (au prix affiché, ou au prix négocié) → paiement Paystack → séquestre → remise en main propre → le vendeur saisit le PIN de l'acheteur.
+4. **Achat** : bouton **Acheter** sur la fiche (au prix affiché) ou **Acheter à ce prix** dans le chat après une offre acceptée.
+
+### Acheter et payer
+
+1. **Récapitulatif** : article, frais de protection acheteur (5 % + 300 FCFA), total. Les montants viennent du serveur (aperçu identique à ce qui sera facturé, prix négocié compris) : l'application ne recalcule jamais les frais. Rien n'est créé tant que l'acheteur n'a pas touché « Payer ».
+2. **Paiement** : la page Paystack s'ouvre dans le navigateur du téléphone (Mobile Money ou carte). Au retour, l'écran de la commande interroge le serveur toutes les 3 secondes : **c'est le webhook Paystack qui confirme le paiement**, pas le retour du navigateur.
+3. **Paiement reçu** : l'argent est bloqué en séquestre, l'article passe en « réservé ». L'acheteur voit son **code PIN à 4 chiffres** ; le vendeur voit « Article payé : à remettre » (et « 1 à remettre » dans son profil).
+4. **Remise en main propre** : l'acheteur vérifie l'article, puis donne son PIN au vendeur. Le vendeur le saisit : la vente est terminée, il est crédité du **prix de l'article** (sans les frais de l'acheteur). Après 5 PIN erronés, la saisie est bloquée.
+5. **Fin** : l'écran de l'acheteur passe à « Commande terminée » tout seul (interrogation toutes les 8 secondes).
+
+Règles de sécurité visibles : le PIN n'est montré qu'à l'acheteur et seulement tant que la commande n'est pas terminée ; un avertissement rappelle de ne le donner qu'après vérification de l'article ; le vendeur ne voit jamais ni le PIN ni les frais.
 
 ### Publier un article
 
@@ -52,8 +65,10 @@ Accessible par le bouton **Vendre** (Explore), la ligne « Vendre un article » 
 
 | Écran | Emplacement prévu | Dépend de |
 |---|---|---|
-| Achat, paiement, suivi de commande, saisie du PIN | Bouton « Acheter » sur la fiche article et dans le chat après une offre acceptée, écran `orders/[id]` | API commandes (prête), WebView Paystack |
-| Super like → « Acheter maintenant / Faire une offre » | Fenêtre modale depuis le deck | Achat et chat |
+| Super like → « Acheter maintenant / Faire une offre » | Fenêtre modale depuis le deck | Achat et chat (prêts) |
+| Retrait du portefeuille vendeur | Profil → portefeuille | Transferts Paystack (compte validé) |
+| Litige, annulation, remboursement à la demande | Écran de la commande | Règles métier à définir |
+| Notifications (nouveau message, paiement reçu) | — | Notifications push |
 
 ## 3. Identité visuelle
 
