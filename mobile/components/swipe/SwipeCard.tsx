@@ -4,6 +4,7 @@ import { Text, View } from 'react-native';
 import Animated, { Extrapolation, interpolate, useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 
 import { CONDITION_LABELS, formatPrice } from '@/lib/format';
+import { colors } from '@/lib/theme';
 import type { Item } from '@/lib/types';
 
 interface SwipeCardProps {
@@ -50,7 +51,7 @@ export function SwipeCard({ item, width, height, tx, ty }: SwipeCardProps) {
           {location ? <Text className="text-sm text-white/90">{location}</Text> : null}
           {item.seller ? (
             <View className="flex-row items-center gap-1">
-              <Ionicons name="star" size={13} color="#facc15" />
+              <Ionicons name="star" size={13} color={colors.star} />
               <Text className="text-sm text-white/90">{item.seller.rating}</Text>
             </View>
           ) : null}

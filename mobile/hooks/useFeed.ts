@@ -24,7 +24,7 @@ interface PassRecord {
  * - retire la carte tout de suite au swipe et envoie `POST /swipes` en arrière-plan ;
  * - permet d'annuler le dernier « Passer » (rewind).
  */
-export function useFeed(filters: FeedFilters) {
+export function useFeed(filters: FeedFilters, options: { onSwipeSaved?: (action: SwipeAction) => void } = {}) {
   const [deck, setDeck] = useState<Item[]>([]);
   const [status, setStatus] = useState<Status>('loading');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -39,6 +39,8 @@ export function useFeed(filters: FeedFilters) {
   /** Incrémenté à chaque changement de filtres : ignore les réponses d'un ancien chargement. */
   const generation = useRef(0);
   const passes = useRef<PassRecord[]>([]);
+  const onSwipeSaved = useRef(options.onSwipeSaved);
+  onSwipeSaved.current = options.onSwipeSaved;
 
   const filtersKey = `${filters.collection_slug ?? ''}|${filters.category_slug ?? ''}`;
 
@@ -118,7 +120,10 @@ export function useFeed(filters: FeedFilters) {
         passes.current = [...passes.current, record].slice(-20);
         setLastPass(record);
       }
-      void send(item.id, action);
+      // Enregistré côté serveur : l'appelant peut actualiser favoris et compteurs
+      void send(item.id, action).then((saved) => {
+        if (saved) onSwipeSaved.current?.(action);
+      });
     },
     [send, setDeckSynced],
   );

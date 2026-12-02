@@ -1,31 +1,75 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef } from 'react';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ActionButtons } from '@/components/swipe/ActionButtons';
 import { SwipeDeck, type SwipeDeckHandle } from '@/components/swipe/SwipeDeck';
 import { Button } from '@/components/ui/Button';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
+import { LoadingView } from '@/components/ui/LoadingView';
+import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { useFeed } from '@/hooks/useFeed';
 import { usePrefetchImages } from '@/hooks/usePrefetchImages';
+import { useToast } from '@/hooks/useToast';
+import { WISHLIST_KEY } from '@/hooks/useWishlist';
+import type { Item } from '@/lib/types';
+import type { SwipeAction } from '@/lib/swipe';
+import { colors } from '@/lib/theme';
 
 export default function FeedScreen() {
   const params = useLocalSearchParams<{ collection_slug?: string; category_slug?: string; title?: string }>();
   const filters = { collection_slug: params.collection_slug, category_slug: params.category_slug };
   const hasFilter = !!(filters.collection_slug || filters.category_slug);
 
-  const feed = useFeed(filters);
+  const queryClient = useQueryClient();
+  const toast = useToast();
+
+
+  // Une fois le swipe enregistré : favoris et compteurs d'Explore changent
+  const feed = useFeed(filters, {
+    onSwipeSaved: (action) => {
+      if (action === 'pass') {
+        void queryClient.invalidateQueries({ queryKey: ['explore'] });
+        return;
+      }
+      void queryClient.invalidateQueries({ queryKey: WISHLIST_KEY });
+      void queryClient.invalidateQueries({ queryKey: ['explore'] });
+    },
+  });
   usePrefetchImages(feed.deck);
   const deckRef = useRef<SwipeDeckHandle>(null);
 
-  // Les messages (rewind refusé, envoi en échec) disparaissent d'eux-mêmes
+  // Retour visuel immédiat (l'envoi réseau, lui, se fait en arrière-plan)
+  const handleSwipe = (item: Item, action: SwipeAction) => {
+    feed.swipe(item, action);
+    if (action === 'like') {
+      toast.show({
+        message: 'Ajouté à vos favoris',
+        icon: 'heart',
+        iconColor: '#22c55e',
+        actionLabel: 'Voir',
+        onAction: () => router.navigate('/favorites'),
+      });
+    } else if (action === 'super_like') {
+      toast.show({ message: 'Super like envoyé', icon: 'star', iconColor: '#38bdf8' });
+    }
+  };
+
   useEffect(() => {
     if (!feed.notice) return;
-    const timer = setTimeout(feed.dismissNotice, 3500);
-    return () => clearTimeout(timer);
-  }, [feed.notice, feed.dismissNotice]);
+    toast.show({ message: feed.notice, icon: 'information-circle' });
+    feed.dismissNotice();
+  }, [feed.notice]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!feed.syncFailed) return;
+    toast.show({ message: 'Connexion instable : certains swipes n’ont pas pu être enregistrés.', icon: 'cloud-offline-outline', duration: 4500 });
+    feed.dismissSyncError();
+  }, [feed.syncFailed]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const clearFilter = () => router.setParams({ collection_slug: undefined, category_slug: undefined, title: undefined });
 
@@ -37,44 +81,48 @@ export default function FeedScreen() {
 
   return (
     <SafeAreaView edges={['top']} className="flex-1 bg-white">
-      <View className="flex-row items-center justify-between px-4 pb-2 pt-2">
-        <Text className="text-3xl font-extrabold text-brand">Flipit</Text>
-        {hasFilter ? (
-          <Pressable
-            onPress={clearFilter}
-            accessibilityRole="button"
-            accessibilityLabel="Retirer le filtre"
-            className="flex-row items-center gap-1.5 rounded-full bg-brand/10 px-3 py-1.5">
-            <Text className="text-sm font-semibold text-brand" numberOfLines={1}>
-              {params.title ?? 'Filtre actif'}
-            </Text>
-            <Ionicons name="close-circle" size={16} color="#ff5a3c" />
-          </Pressable>
-        ) : null}
-      </View>
+      <ScreenHeader
+        right={
+          hasFilter ? (
+            <Pressable
+              onPress={clearFilter}
+              accessibilityRole="button"
+              accessibilityLabel="Retirer le filtre"
+              className="max-w-[55%] flex-row items-center gap-1.5 rounded-full bg-brand-soft px-3 py-1.5">
+              <Text className="flex-shrink text-sm font-semibold text-brand" numberOfLines={1}>
+                {params.title ?? 'Filtre actif'}
+              </Text>
+              <Ionicons name="close-circle" size={16} color={colors.brand} />
+            </Pressable>
+          ) : undefined
+        }
+      />
 
       {feed.status === 'loading' ? (
-        <View className="flex-1 items-center justify-center">
-          <ActivityIndicator size="large" color="#ff5a3c" />
-        </View>
+        <LoadingView />
       ) : isEmpty ? (
-        <View className="flex-1 items-center justify-center gap-4 p-8">
-          <Ionicons name="checkmark-circle-outline" size={64} color="#9ca3af" />
-          <Text className="text-center text-xl font-bold text-ink">Vous avez tout vu !</Text>
-          <Text className="text-center text-base text-muted">
-            Plus d’articles pour le moment. Revenez plus tard ou explorez une autre catégorie.
-          </Text>
-          <View className="w-56 gap-3">
-            {hasFilter ? <Button title="Tout voir" onPress={clearFilter} /> : null}
-            <Button title="Explorer" variant="secondary" onPress={() => router.navigate('/explore')} />
-          </View>
+        <View className="flex-1">
+          <EmptyState
+            icon="checkmark-done-circle-outline"
+            title="Vous avez tout vu !"
+            message="Plus d’articles pour le moment. Revenez plus tard ou explorez une autre catégorie."
+            actionLabel="Explorer"
+            onAction={() => router.navigate('/explore')}
+          />
+          {hasFilter ? (
+            <View className="items-center pb-8">
+              <View className="w-56">
+                <Button title="Tout voir" variant="secondary" onPress={clearFilter} />
+              </View>
+            </View>
+          ) : null}
         </View>
       ) : (
         <>
           <SwipeDeck
             ref={deckRef}
             items={feed.deck}
-            onSwipe={feed.swipe}
+            onSwipe={handleSwipe}
             onOpen={(item) => router.push({ pathname: '/item/[id]', params: { id: item.id } })}
           />
           <ActionButtons
@@ -86,17 +134,6 @@ export default function FeedScreen() {
           />
         </>
       )}
-
-      {feed.notice || feed.syncFailed ? (
-        <Pressable
-          onPress={feed.notice ? feed.dismissNotice : feed.dismissSyncError}
-          accessibilityRole="alert"
-          className="absolute bottom-24 left-4 right-4 rounded-xl bg-ink px-4 py-3">
-          <Text className="text-center text-sm text-white">
-            {feed.notice ?? 'Connexion instable : certains swipes n’ont pas pu être enregistrés.'}
-          </Text>
-        </Pressable>
-      ) : null}
     </SafeAreaView>
   );
 }

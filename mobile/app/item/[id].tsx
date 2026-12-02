@@ -2,11 +2,14 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, FlatList, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { FlatList, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 
+import { Avatar } from '@/components/ui/Avatar';
 import { ErrorState } from '@/components/ui/ErrorState';
+import { LoadingView } from '@/components/ui/LoadingView';
 import { useItem } from '@/hooks/useItem';
 import { CONDITION_LABELS, formatPrice } from '@/lib/format';
+import { colors } from '@/lib/theme';
 
 export default function ItemScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -16,10 +19,10 @@ export default function ItemScreen() {
 
   if (isLoading) {
     return (
-      <View className="flex-1 items-center justify-center bg-white">
+      <>
         <Stack.Screen options={{ title: '' }} />
-        <ActivityIndicator size="large" color="#ff5a3c" />
-      </View>
+        <LoadingView />
+      </>
     );
   }
 
@@ -68,7 +71,7 @@ export default function ItemScreen() {
       <View className="gap-4 p-4">
         <View className="gap-1">
           <Text className="text-3xl font-extrabold text-brand">{formatPrice(item.price, item.currency)}</Text>
-          <Text className="text-xl font-bold text-ink">{item.title}</Text>
+          <Text className="text-xl font-bold text-navy">{item.title}</Text>
         </View>
 
         <View className="gap-2 rounded-2xl bg-surface p-4">
@@ -83,7 +86,7 @@ export default function ItemScreen() {
         {item.tags.length > 0 ? (
           <View className="flex-row flex-wrap gap-2">
             {item.tags.map((tag) => (
-              <Text key={tag} className="rounded-full bg-brand/10 px-3 py-1 text-sm font-medium text-brand">
+              <Text key={tag} className="rounded-full bg-brand-soft px-3 py-1 text-sm font-medium text-brand">
                 #{tag}
               </Text>
             ))}
@@ -94,15 +97,13 @@ export default function ItemScreen() {
 
         {item.seller ? (
           <View className="flex-row items-center gap-3 rounded-2xl border border-line p-4">
-            <View className="h-12 w-12 items-center justify-center rounded-full bg-brand/10">
-              <Text className="text-xl font-bold text-brand">{item.seller.full_name.charAt(0).toUpperCase()}</Text>
-            </View>
+            <Avatar name={item.seller.full_name} uri={item.seller.avatar_url} size={48} />
             <View className="flex-1">
               <Text className="text-base font-semibold text-ink">{item.seller.full_name}</Text>
               <Text className="text-sm text-muted">{[item.seller.commune, item.seller.city].filter(Boolean).join(', ')}</Text>
             </View>
             <View className="flex-row items-center gap-1">
-              <Ionicons name="star" size={16} color="#facc15" />
+              <Ionicons name="star" size={16} color={colors.star} />
               <Text className="font-semibold text-ink">{item.seller.rating}</Text>
             </View>
           </View>

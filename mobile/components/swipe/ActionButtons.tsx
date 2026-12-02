@@ -1,6 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Pressable, View } from 'react-native';
 
+import { colors } from '@/lib/theme';
+
 interface ActionButtonsProps {
   onRewind: () => void;
   onPass: () => void;
@@ -16,13 +18,13 @@ export function ActionButtons({ onRewind, onPass, onSuperLike, onLike, canRewind
       <RoundButton
         label="Annuler le dernier swipe"
         icon="arrow-undo"
-        color="#f59e0b"
+        color={colors.warning}
         size="small"
         onPress={onRewind}
         disabled={!canRewind}
       />
       <RoundButton label="Passer" icon="close" color="#ef4444" size="large" onPress={onPass} disabled={disabled} />
-      <RoundButton label="Super like" icon="star" color="#0ea5e9" size="small" onPress={onSuperLike} disabled={disabled} />
+      <RoundButton label="Super like" icon="star" color={colors.info} size="small" onPress={onSuperLike} disabled={disabled} />
       <RoundButton label="J’aime" icon="heart" color="#22c55e" size="large" onPress={onLike} disabled={disabled} />
     </View>
   );

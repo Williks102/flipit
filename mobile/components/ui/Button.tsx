@@ -1,9 +1,14 @@
+import { Ionicons } from '@expo/vector-icons';
 import { ActivityIndicator, Pressable, Text } from 'react-native';
+
+import { colors } from '@/lib/theme';
 
 interface ButtonProps {
   title: string;
   onPress: () => void;
-  variant?: 'primary' | 'secondary' | 'danger';
+  variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
+  size?: 'md' | 'sm';
+  icon?: keyof typeof Ionicons.glyphMap;
   loading?: boolean;
   disabled?: boolean;
 }
@@ -11,16 +16,20 @@ interface ButtonProps {
 const containerStyles = {
   primary: 'bg-brand active:bg-brand-dark',
   secondary: 'bg-white border border-line active:bg-surface',
+  ghost: 'bg-transparent active:bg-brand-soft',
   danger: 'bg-white border border-red-300 active:bg-red-50',
 } as const;
 
 const textStyles = {
   primary: 'text-white',
-  secondary: 'text-ink',
-  danger: 'text-red-600',
+  secondary: 'text-navy',
+  ghost: 'text-brand',
+  danger: 'text-danger',
 } as const;
 
-export function Button({ title, onPress, variant = 'primary', loading = false, disabled = false }: ButtonProps) {
+const iconColors = { primary: colors.white, secondary: colors.navy, ghost: colors.brand, danger: colors.danger } as const;
+
+export function Button({ title, onPress, variant = 'primary', size = 'md', icon, loading = false, disabled = false }: ButtonProps) {
   const inactive = disabled || loading;
 
   return (
@@ -29,11 +38,14 @@ export function Button({ title, onPress, variant = 'primary', loading = false, d
       accessibilityState={{ disabled: inactive, busy: loading }}
       disabled={inactive}
       onPress={onPress}
-      className={`h-12 flex-row items-center justify-center rounded-xl px-4 ${containerStyles[variant]} ${inactive ? 'opacity-60' : ''}`}>
+      className={`flex-row items-center justify-center gap-2 rounded-xl px-4 ${size === 'md' ? 'h-12' : 'h-9'} ${containerStyles[variant]} ${inactive ? 'opacity-60' : ''}`}>
       {loading ? (
-        <ActivityIndicator color={variant === 'primary' ? '#fff' : '#111827'} />
+        <ActivityIndicator color={iconColors[variant]} />
       ) : (
-        <Text className={`text-base font-semibold ${textStyles[variant]}`}>{title}</Text>
+        <>
+          {icon ? <Ionicons name={icon} size={size === 'md' ? 20 : 16} color={iconColors[variant]} /> : null}
+          <Text className={`font-semibold ${size === 'md' ? 'text-base' : 'text-sm'} ${textStyles[variant]}`}>{title}</Text>
+        </>
       )}
     </Pressable>
   );

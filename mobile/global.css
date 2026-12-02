@@ -3,11 +3,22 @@
 @import "tailwindcss/utilities.css";
 @import "nativewind/theme";
 
+/*
+ * Identité Flip'it (couleurs tirées du logo).
+ * Les mêmes valeurs existent dans lib/theme.ts pour les props qui n'acceptent pas de classes
+ * (icônes, indicateurs, barre d'onglets).
+ */
 @theme {
-  --color-brand: #ff5a3c;
-  --color-brand-dark: #e64626;
-  --color-ink: #111827;
-  --color-muted: #6b7280;
-  --color-line: #e5e7eb;
-  --color-surface: #f9fafb;
+  --color-brand: #ff6c02;
+  --color-brand-dark: #e05a00;
+  --color-brand-soft: #fff1e6;
+  --color-navy: #01195f;
+  --color-navy-soft: #e8ecf7;
+  --color-ink: #0f172a;
+  --color-muted: #64748b;
+  --color-line: #e2e8f0;
+  --color-surface: #f8fafc;
+  --color-success: #16a34a;
+  --color-danger: #dc2626;
+  --color-info: #0284c7;
 }

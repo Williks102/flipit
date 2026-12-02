@@ -15,28 +15,31 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 export function useSwipeSender() {
   const [failedCount, setFailedCount] = useState(0);
   /** Dernier envoi en cours : le rewind l'attend avant d'appeler l'API pour ne pas la devancer. */
-  const lastSend = useRef<Promise<void>>(Promise.resolve());
+  const lastSend = useRef<Promise<unknown>>(Promise.resolve());
 
-  const send = useCallback((itemId: string, action: SwipeAction) => {
-    const run = async () => {
+  /** Résout à `true` quand le swipe est enregistré côté serveur, `false` après abandon. */
+  const send = useCallback((itemId: string, action: SwipeAction): Promise<boolean> => {
+    const run = async (): Promise<boolean> => {
       for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
         try {
           await api('/swipes', { method: 'POST', body: { item_id: itemId, action } });
-          return;
+          return true;
         } catch (error) {
           const retryable = !(error instanceof ApiError) || error.status === 0 || error.status >= 500;
           if (!retryable || attempt === MAX_ATTEMPTS - 1) {
             setFailedCount((n) => n + 1);
-            return;
+            return false;
           }
           await wait(BACKOFF_MS[attempt] ?? 5000);
         }
       }
+      return false;
     };
 
     // Les envois partent dans l'ordre : le dernier swipe d'un article l'emporte côté serveur
-    lastSend.current = lastSend.current.then(run);
-    return lastSend.current;
+    const result = lastSend.current.then(run);
+    lastSend.current = result;
+    return result;
   }, []);
 
   const flush = useCallback(() => lastSend.current, []);
