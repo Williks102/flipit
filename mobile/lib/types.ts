@@ -79,3 +79,45 @@ export interface Item {
   is_similar: boolean;
   seller?: SellerSummary;
 }
+
+export interface FeedResponse {
+  data: Item[];
+  /** true quand moins de 5 articles correspondent aux filtres (le lot est complété par des articles similaires). */
+  is_exhausted: boolean;
+}
+
+export interface FeedFilters {
+  collection_slug?: string;
+  category_slug?: string;
+}
+
+export type MessageType = 'text' | 'offer' | 'system';
+export type OfferStatus = 'pending' | 'accepted' | 'rejected';
+
+export interface ChatMessage {
+  id: string;
+  conversation_id: string;
+  sender_id: string;
+  type: MessageType;
+  content: string | null;
+  offer_amount: string | null;
+  offer_status: OfferStatus | null;
+  created_at: string;
+}
+
+export interface ConversationSummary {
+  id: string;
+  item: {
+    id: string;
+    title: string;
+    price: string;
+    currency: string;
+    status: ItemStatus;
+    thumb_url: string | null;
+  };
+  /** Rôle de l'utilisateur dans CETTE conversation : acheteur ou vendeur de l'article. */
+  role: 'buyer' | 'seller';
+  other_user: { id: string; full_name: string; avatar_url: string | null };
+  last_message: ChatMessage | null;
+  last_message_at: string;
+}

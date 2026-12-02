@@ -68,7 +68,20 @@ class ConversationController extends Controller
         ]);
     }
 
-    /** Messages d'une conversation ; `since` permet un polling léger (messages plus récents). */
+    /** Une conversation (résumé : article, autre participant, rôle, dernier message). */
+    public function show(Request $request, Conversation $conversation): JsonResponse
+    {
+        if ($denied = $this->denyNonParticipant($request, $conversation)) {
+            return $denied;
+        }
+
+        return response()->json(['data' => $this->summary($conversation, $request->user()->id)]);
+    }
+
+    /**
+     * Messages d'une conversation. Sans `since` : les `limit` derniers messages (50 par défaut, 100 max).
+     * Avec `since` (date ISO du dernier message connu) : uniquement les plus récents, pour le polling.
+     */
     public function messages(Request $request, Conversation $conversation): JsonResponse
     {
         if ($denied = $this->denyNonParticipant($request, $conversation)) {
@@ -80,11 +93,24 @@ class ConversationController extends Controller
             'limit' => ['sometimes', 'integer', 'min:1', 'max:100'],
         ]);
 
-        $messages = $conversation->messages()
-            ->when($params['since'] ?? null, fn ($q, $since) => $q->where('created_at', '>', $since))
-            ->orderBy('created_at')->orderBy('id')
-            ->limit($params['limit'] ?? 50)
-            ->get();
+        $limit = $params['limit'] ?? 50;
+
+        if (isset($params['since'])) {
+            // Polling : les messages arrivés après le dernier connu
+            $messages = $conversation->messages()
+                ->where('created_at', '>', $params['since'])
+                ->orderBy('created_at')->orderBy('id')
+                ->limit($limit)
+                ->get();
+        } else {
+            // Premier chargement : les derniers messages, restitués dans l'ordre chronologique
+            $messages = $conversation->messages()
+                ->orderByDesc('created_at')->orderByDesc('id')
+                ->limit($limit)
+                ->get()
+                ->reverse()
+                ->values();
+        }
 
         return response()->json(['data' => $messages->map->toApiArray()->all()]);
     }

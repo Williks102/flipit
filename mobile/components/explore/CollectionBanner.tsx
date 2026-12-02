@@ -1,10 +1,14 @@
 import { Image } from 'expo-image';
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import type { FeaturedCollection } from '@/lib/types';
 
-export function CollectionBanner({ collection }: { collection: FeaturedCollection }) {
+export function CollectionBanner({ collection, onPress }: { collection: FeaturedCollection; onPress: () => void }) {
   return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      className="active:opacity-80">
     <View
       className="h-40 w-72 overflow-hidden rounded-2xl"
       style={{ backgroundColor: collection.theme_color }}
@@ -21,5 +25,6 @@ export function CollectionBanner({ collection }: { collection: FeaturedCollectio
         ) : null}
       </View>
     </View>
+    </Pressable>
   );
 }

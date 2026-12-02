@@ -4,6 +4,7 @@ import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-na
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/ui/Button';
+import { Logo } from '@/components/ui/Logo';
 import { TextField } from '@/components/ui/TextField';
 import { useAuth } from '@/hooks/useAuth';
 import { ApiError } from '@/services/api';
@@ -38,9 +39,9 @@ export default function LoginScreen() {
     <SafeAreaView className="flex-1 bg-white">
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="flex-1">
         <ScrollView contentContainerClassName="grow justify-center gap-6 p-6" keyboardShouldPersistTaps="handled">
-          <View className="gap-1">
-            <Text className="text-4xl font-extrabold text-brand">Flipit</Text>
-            <Text className="text-base text-muted">Swipe, craque, achète en toute sécurité.</Text>
+          <View className="items-center gap-2">
+            <Logo size={132} />
+            <Text className="text-center text-base text-muted">Swipe, craque, achète en toute sécurité.</Text>
           </View>
 
           <View className="gap-4">

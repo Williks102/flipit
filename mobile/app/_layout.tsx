@@ -3,11 +3,13 @@ import '../global.css';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { ActivityIndicator, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { ErrorState } from '@/components/ui/ErrorState';
+import { LoadingView } from '@/components/ui/LoadingView';
 import { AuthProvider, useAuth } from '@/hooks/useAuth';
+import { ToastProvider } from '@/hooks/useToast';
+import { colors } from '@/lib/theme';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -18,13 +20,7 @@ const queryClient = new QueryClient({
 function RootNavigator() {
   const { status, errorMessage, retry } = useAuth();
 
-  if (status === 'loading') {
-    return (
-      <View className="flex-1 items-center justify-center bg-white">
-        <ActivityIndicator size="large" color="#ff5a3c" />
-      </View>
-    );
-  }
+  if (status === 'loading') return <LoadingView />;
 
   if (status === 'error') {
     return <ErrorState message={errorMessage ?? 'Connexion impossible.'} onRetry={retry} />;
@@ -34,6 +30,22 @@ function RootNavigator() {
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Protected guard={status === 'signedIn'}>
         <Stack.Screen name="(tabs)" />
+        <Stack.Screen
+          name="item/[id]"
+          options={{ headerShown: true, title: '', headerBackTitle: 'Retour', headerTintColor: colors.navy }}
+        />
+        <Stack.Screen
+          name="chat/[id]"
+          options={{ headerShown: true, title: '', headerBackTitle: 'Retour', headerTintColor: colors.navy }}
+        />
+        <Stack.Screen
+          name="sell"
+          options={{ headerShown: true, title: 'Vendre un article', presentation: 'modal', headerBackTitle: 'Annuler', headerTintColor: colors.navy }}
+        />
+        <Stack.Screen
+          name="my-items"
+          options={{ headerShown: true, title: 'Mes articles', headerBackTitle: 'Retour', headerTintColor: colors.navy }}
+        />
       </Stack.Protected>
       <Stack.Protected guard={status === 'signedOut'}>
         <Stack.Screen name="(auth)" />
@@ -47,8 +59,10 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
-          <StatusBar style="dark" />
-          <RootNavigator />
+          <ToastProvider>
+            <StatusBar style="dark" />
+            <RootNavigator />
+          </ToastProvider>
         </AuthProvider>
       </QueryClientProvider>
     </GestureHandlerRootView>

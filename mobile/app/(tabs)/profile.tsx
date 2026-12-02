@@ -1,10 +1,15 @@
-import { Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
+import { useState, type ReactNode } from 'react';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useState } from 'react';
 
+import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
+import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { useAuth } from '@/hooks/useAuth';
 import { formatPrice } from '@/lib/format';
+import { colors } from '@/lib/theme';
 
 export default function ProfileScreen() {
   const { user, signOut } = useAuth();
@@ -14,40 +19,72 @@ export default function ProfileScreen() {
 
   return (
     <SafeAreaView edges={['top']} className="flex-1 bg-white">
-      <View className="gap-6 p-4">
-        <View className="items-center gap-2 pt-6">
-          <View className="h-20 w-20 items-center justify-center rounded-full bg-brand/10">
-            <Text className="text-3xl font-bold text-brand">{user.full_name.charAt(0).toUpperCase()}</Text>
+      <ScreenHeader title="Profil" />
+
+      <ScrollView contentContainerClassName="gap-5 px-4 pb-8">
+        <View className="flex-row items-center gap-4 rounded-2xl bg-surface p-4">
+          <Avatar name={user.full_name} uri={user.avatar_url} size={64} />
+          <View className="flex-1 gap-0.5">
+            <Text className="text-xl font-bold text-navy" numberOfLines={1}>
+              {user.full_name}
+            </Text>
+            <Text className="text-sm text-muted" numberOfLines={1}>
+              {[user.commune, user.city].filter(Boolean).join(', ')}
+            </Text>
+            <View className="flex-row items-center gap-1">
+              <Ionicons name="star" size={14} color={colors.star} />
+              <Text className="text-sm font-semibold text-ink">{user.rating}</Text>
+              <Text className="text-sm text-muted">· {user.reviews_count} avis</Text>
+            </View>
           </View>
-          <Text className="text-2xl font-bold text-ink">{user.full_name}</Text>
-          <Text className="text-muted">
-            {user.commune ? `${user.commune}, ` : ''}
-            {user.city}
-          </Text>
+        </View>
+
+        <View className="gap-1 rounded-2xl bg-navy p-4">
+          <Text className="text-sm text-white/70">Solde du portefeuille</Text>
+          <Text className="text-3xl font-extrabold text-white">{formatPrice(user.wallet_balance)}</Text>
+          <Text className="text-xs text-white/60">Crédité à chaque vente confirmée par code PIN.</Text>
+        </View>
+
+        <View className="overflow-hidden rounded-2xl border border-line">
+          <MenuRow icon="add-circle-outline" label="Vendre un article" onPress={() => router.push('/sell')} />
+          <MenuRow icon="pricetags-outline" label="Mes articles" onPress={() => router.push('/my-items')} />
+          <MenuRow icon="heart-outline" label="Mes favoris" onPress={() => router.navigate('/favorites')} last />
         </View>
 
         <View className="gap-3 rounded-2xl bg-surface p-4">
-          <Row label="Note" value={`${user.rating} / 5`} />
-          <Row label="Solde du portefeuille" value={formatPrice(user.wallet_balance)} />
-          <Row label="E-mail" value={user.email} />
-          <Row label="Téléphone" value={user.phone} />
+          <InfoRow label="E-mail" value={user.email} />
+          <InfoRow label="Téléphone" value={user.phone} />
         </View>
 
         <Button
           title="Se déconnecter"
           variant="danger"
+          icon="log-out-outline"
           loading={loading}
           onPress={async () => {
             setLoading(true);
             await signOut();
           }}
         />
-      </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
 
-function Row({ label, value }: { label: string; value: string }) {
+function MenuRow({ icon, label, onPress, last = false }: { icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void; last?: boolean }): ReactNode {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      className={`flex-row items-center gap-3 bg-white px-4 py-4 active:bg-surface ${last ? '' : 'border-b border-line'}`}>
+      <Ionicons name={icon} size={22} color={colors.navy} />
+      <Text className="flex-1 text-base font-medium text-ink">{label}</Text>
+      <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+    </Pressable>
+  );
+}
+
+function InfoRow({ label, value }: { label: string; value: string }) {
   return (
     <View className="flex-row items-center justify-between gap-4">
       <Text className="text-muted">{label}</Text>
