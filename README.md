@@ -130,3 +130,13 @@ Règles : seul l'acheteur fait une offre, strictement inférieure au prix, une s
 **Sécurité** : le checkout verrouille l'article (`lockForUpdate`) ; le webhook vérifie la signature sur le corps brut avant tout traitement, contrôle montant et devise, et est idempotent ; si deux acheteurs paient le même article, le second est remboursé automatiquement ; le PIN est bloqué après 5 essais erronés par commande.
 
 **Configuration Paystack** : renseigner `PAYSTACK_SECRET_KEY` (et éventuellement `PAYSTACK_CALLBACK_URL`) dans Render, puis déclarer `https://<votre-service>.onrender.com/api/webhooks/paystack` comme URL de webhook dans le tableau de bord Paystack. Commencer avec la clé de test (`sk_test_…`).
+
+## Données de démonstration
+
+`DemoSeeder` crée 5 vendeurs fictifs (Cocody, Yopougon, Marcory, Plateau, Bouaké), 31 articles répartis dans les 6 catégories, 3 collections Explore (Pépites à moins de 10 000 FCFA, Vintage 90s Abidjan, Sneakers Addict) et des photos de couverture pour les catégories. Les images sont des photos de substitution (`picsum.photos`), pas de vraies photos d'articles.
+
+- En local : `cd backend && php artisan db:seed --class=DemoSeeder`
+- Sur Render : ajouter la variable `SEED_DEMO_DATA=true`, les données sont créées au prochain démarrage. Le seeder est idempotent (pas de doublons) ; remettre la variable à `false` ensuite n'efface rien.
+- Les comptes vendeurs ont un mot de passe aléatoire inconnu : personne ne peut s'y connecter. Pour les retirer : supprimer les utilisateurs `*@flipit.test` (leurs articles disparaissent avec eux).
+
+Il n'y a pas de rôles acheteur/vendeur : tout compte peut acheter et vendre.

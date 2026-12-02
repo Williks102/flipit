@@ -12,6 +12,11 @@ php artisan migrate --force
 # Catégories de base (idempotent : firstOrCreate)
 php artisan db:seed --class=CategorySeeder --force
 
+# Données de démonstration (vendeurs fictifs, articles, collections) : uniquement si SEED_DEMO_DATA=true
+if [ "${SEED_DEMO_DATA:-false}" = "true" ]; then
+    php artisan db:seed --class=DemoSeeder --force
+fi
+
 # Caches de production
 php artisan config:cache
 php artisan route:cache
