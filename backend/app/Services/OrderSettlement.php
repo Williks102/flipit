@@ -93,5 +93,8 @@ class OrderSettlement
 
         $conversation->messages()->create(['sender_id' => $order->seller_id, 'type' => 'system', 'content' => $content]);
         $conversation->update(['last_message_at' => now()]);
+
+        // Le message est posté au nom du vendeur : l'acheteur est prévenu par le message lui-même, le vendeur ici
+        app(PushNotifier::class)->dispatchTo($order->seller_id, "Flip'it", $content, ['conversation_id' => $conversation->id]);
     }
 }

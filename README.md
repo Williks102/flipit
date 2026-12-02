@@ -135,6 +135,17 @@ Règles : seul l'acheteur fait une offre, strictement inférieure au prix, une s
 
 **Configuration Paystack** : renseigner `PAYSTACK_SECRET_KEY` (et éventuellement `PAYSTACK_CALLBACK_URL`) dans Render, puis déclarer `https://<votre-service>.onrender.com/api/webhooks/paystack` comme URL de webhook dans le tableau de bord Paystack. Commencer avec la clé de test (`sk_test_…`).
 
+## Notifications push (Android)
+
+Chaque nouveau message, offre, réponse à une offre, paiement reçu ou décision sur une commande envoie une notification à l'autre participant ; toucher la notification ouvre la conversation. Envoi direct à Firebase Cloud Messaging (API HTTP v1), après la réponse HTTP, sans jamais bloquer ni faire échouer l'action. Un jeton révoqué est supprimé automatiquement.
+
+| Méthode | Route | Description |
+|---|---|---|
+| POST | `/api/devices` | `{ "token", "platform": "android" }` : enregistre le jeton FCM du téléphone (transféré au compte courant s'il appartenait à un autre) |
+| DELETE | `/api/devices` | `{ "token" }` : retire le jeton (déconnexion) |
+
+**Configuration (Firebase, gratuit)** : 1) console.firebase.google.com → créer un projet → ajouter une application Android de package `com.flipit.app` → télécharger `google-services.json` et le placer dans `mobile/` (il est ignoré par git ; l'application est reconstruite avec) ; 2) Paramètres du projet → Comptes de service → générer une clé privée (fichier JSON) → coller son contenu dans la variable Render `FIREBASE_CREDENTIALS` (jamais dans le dépôt). Sans ces deux éléments, l'application fonctionne normalement, sans notifications.
+
 ## Administration
 
 Le compte administrateur est créé (ou promu) à chaque déploiement par `AdminSeeder` à partir de `ADMIN_EMAIL` et `ADMIN_PASSWORD` (12 caractères minimum), à renseigner dans Render ; ne jamais les écrire dans le dépôt. L'écran **Administration** apparaît alors dans le Profil de l'application, uniquement pour ce compte.

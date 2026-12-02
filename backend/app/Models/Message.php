@@ -17,6 +17,12 @@ class Message extends Model
         return ['offer_amount' => 'decimal:2'];
     }
 
+    protected static function booted(): void
+    {
+        // Chaque message (texte, offre, événement de commande) prévient l'autre participant
+        static::created(fn (Message $message) => app(\App\Services\PushNotifier::class)->forMessage($message));
+    }
+
     public function conversation(): BelongsTo
     {
         return $this->belongsTo(Conversation::class);

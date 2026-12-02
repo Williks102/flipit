@@ -65,6 +65,10 @@ Accessible par le bouton **Vendre** (Explore), la ligne « Vendre un article » 
 
 Une pastille orange sur l'onglet **Messages** indique le nombre de messages non lus (« 9+ » au-delà), mise à jour toutes les 15 s. Dans la liste, une conversation non lue est en gras avec son compteur. Ouvrir la conversation la marque lue ; un message reçu pendant qu'elle est ouverte est lu aussitôt (interrogation toutes les 4 s). Répondre vaut lecture.
 
+### Notifications push
+
+À la première connexion, Android demande l'autorisation d'envoyer des notifications. Ensuite, un nouveau message, une offre, une réponse à une offre, un paiement reçu ou un changement sur une commande déclenche une notification ; la toucher ouvre la conversation concernée (même application fermée). Au premier plan, une bannière s'affiche et la pastille se met à jour aussitôt. À la déconnexion, le téléphone cesse de recevoir les notifications du compte.
+
 ### Un problème avec une commande
 
 Sur une commande payée, un encadré « Un problème ? » propose : **Annuler la vente** (vendeur : l'acheteur est remboursé, l'article est remis en vente) et **Signaler un problème** (les deux : motif de 10 caractères minimum, remise suspendue, PIN masqué, l'équipe tranche). Une offre acceptée n'est valable que 24 h : le chat l'indique.
@@ -79,7 +83,6 @@ Ligne **Administration** du Profil, visible du seul administrateur (les autres s
 |---|---|---|
 | Super like → « Acheter maintenant / Faire une offre » | Fenêtre modale depuis le deck | Achat et chat (prêts) |
 | Retrait du portefeuille vendeur | Profil → portefeuille | Transferts Paystack (compte validé) |
-| Notifications (nouveau message, paiement reçu) | — | Notifications push |
 
 ## 3. Identité visuelle
 

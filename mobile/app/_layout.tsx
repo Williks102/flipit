@@ -8,6 +8,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { LoadingView } from '@/components/ui/LoadingView';
 import { AuthProvider, useAuth } from '@/hooks/useAuth';
+import { usePushNotifications } from '@/hooks/usePushNotifications';
 import { ToastProvider } from '@/hooks/useToast';
 import { colors } from '@/lib/theme';
 
@@ -19,6 +20,7 @@ const queryClient = new QueryClient({
 
 function RootNavigator() {
   const { status, errorMessage, retry } = useAuth();
+  usePushNotifications(status === 'signedIn');
 
   if (status === 'loading') return <LoadingView />;
 

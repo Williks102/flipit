@@ -16,3 +16,4 @@ expo-env.d.ts
 # Projets natifs générés par `expo prebuild` (Continuous Native Generation)
 /android/
 /ios/
+google-services.json

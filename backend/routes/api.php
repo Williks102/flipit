@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ConversationController;
+use App\Http\Controllers\DeviceController;
 use App\Http\Controllers\ExploreController;
 use App\Http\Controllers\FeedController;
 use App\Http\Controllers\ItemController;
@@ -25,6 +26,8 @@ Route::prefix('auth')->group(function () {
 });
 
 Route::middleware(['auth:sanctum', 'not.blocked'])->group(function () {
+    Route::post('devices', [DeviceController::class, 'store'])->middleware('throttle:30,1');
+    Route::delete('devices', [DeviceController::class, 'destroy']);
     Route::get('explore', [ExploreController::class, 'index']);
     Route::get('feed', [FeedController::class, 'index']);
 

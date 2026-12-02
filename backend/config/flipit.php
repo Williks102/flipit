@@ -39,4 +39,14 @@ return [
 
     /* Une commande payée non remise depuis ce nombre de jours est signalée à l'administrateur. */
     'stuck_order_days' => (int) env('STUCK_ORDER_DAYS', 3),
+
+    /*
+    | Notifications push Android (Firebase Cloud Messaging). FIREBASE_CREDENTIALS : clé JSON du compte de service,
+    | brute ou en base64 ; uniquement dans l'environnement Render.
+    | after_response : envoi après la réponse HTTP, pour ne jamais ralentir l'utilisateur.
+    */
+    'push' => [
+        'firebase_credentials' => env('FIREBASE_CREDENTIALS'),
+        'after_response' => (bool) env('PUSH_AFTER_RESPONSE', true),
+    ],
 ];

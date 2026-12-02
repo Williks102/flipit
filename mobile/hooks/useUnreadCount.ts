@@ -6,7 +6,7 @@ export const UNREAD_KEY = ['unread'] as const;
 
 /**
  * Nombre de messages non lus, pour la pastille de l'onglet Messages. Actualisé toutes les 15 secondes
- * (le serveur n'a pas de notifications push) et à chaque retour sur l'application.
+ * (filet de sécurité : les notifications push mettent aussi la pastille à jour) et à chaque retour sur l'application.
  */
 export function useUnreadCount() {
   return useQuery({

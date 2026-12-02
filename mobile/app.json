@@ -43,6 +43,14 @@
           "imageWidth": 220,
           "resizeMode": "contain"
         }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/android-icon-monochrome.png",
+          "color": "#ff6c02",
+          "defaultChannel": "default"
+        }
       ]
     ],
     "experiments": {
