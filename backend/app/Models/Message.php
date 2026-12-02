@@ -17,6 +17,12 @@ class Message extends Model
         return ['offer_amount' => 'decimal:2'];
     }
 
+    protected static function booted(): void
+    {
+        // Chaque message (texte, offre, événement de commande) prévient l'autre participant
+        static::created(fn (Message $message) => app(\App\Services\PushNotifier::class)->forMessage($message));
+    }
+
     public function conversation(): BelongsTo
     {
         return $this->belongsTo(Conversation::class);
@@ -38,6 +44,8 @@ class Message extends Model
             'offer_amount' => $this->offer_amount,
             'offer_status' => $this->offer_status,
             'created_at' => $this->created_at,
+            // Pour une offre : date de la réponse du vendeur (elle sert à la durée de validité du prix négocié)
+            'updated_at' => $this->updated_at,
         ];
     }
 }

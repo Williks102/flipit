@@ -16,9 +16,16 @@ class Order extends Model
     protected $fillable = [
         'item_id', 'buyer_id', 'seller_id', 'item_price', 'buyer_protection_fee', 'delivery_fee',
         'total_paid', 'status', 'delivery_pin', 'paystack_reference', 'completed_at',
+        'pin_attempts', 'pin_locked_until', 'dispute_reason', 'disputed_at', 'resolution_note',
     ];
 
-    protected $hidden = ['delivery_pin'];
+    /** Commandes dont l'argent est détenu par la plateforme et qui n'ont pas abouti : elles peuvent être remboursées. */
+    public const REFUNDABLE_STATUSES = ['paid_in_escrow', 'shipped', 'delivered', 'disputed'];
+
+    /** Commandes en attente de remise : le vendeur peut saisir le PIN. */
+    public const AWAITING_HANDOVER_STATUSES = ['paid_in_escrow', 'shipped', 'delivered'];
+
+    protected $hidden = ['delivery_pin', 'pin_attempts', 'pin_locked_until'];
 
     protected function casts(): array
     {
@@ -28,6 +35,8 @@ class Order extends Model
             'delivery_fee' => 'decimal:2',
             'total_paid' => 'decimal:2',
             'completed_at' => 'datetime',
+            'pin_locked_until' => 'datetime',
+            'disputed_at' => 'datetime',
         ];
     }
 

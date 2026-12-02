@@ -61,6 +61,12 @@ export default function ProfileScreen() {
           <MenuRow icon="heart-outline" label="Mes favoris" onPress={() => router.navigate('/favorites')} last />
         </View>
 
+        {user.is_admin ? (
+          <View className="overflow-hidden rounded-2xl border border-navy">
+            <MenuRow icon="shield-checkmark-outline" label="Administration" onPress={() => router.push('/admin')} last />
+          </View>
+        ) : null}
+
         <View className="gap-3 rounded-2xl bg-surface p-4">
           <InfoRow label="E-mail" value={user.email} />
           <InfoRow label="Téléphone" value={user.phone} />

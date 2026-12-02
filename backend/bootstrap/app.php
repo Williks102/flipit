@@ -29,6 +29,8 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'paystack.signature' => \App\Http\Middleware\VerifyPaystackSignature::class,
+            'admin' => \App\Http\Middleware\EnsureAdmin::class,
+            'not.blocked' => \App\Http\Middleware\EnsureNotBlocked::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

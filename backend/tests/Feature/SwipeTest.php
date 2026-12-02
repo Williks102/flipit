@@ -36,7 +36,7 @@ class SwipeTest extends TestCase
         $this->assertSame(1, $item->fresh()->likes_count);
     }
 
-    public function test_pass_and_super_like_do_not_increment_likes_count(): void
+    public function test_pass_does_not_increment_likes_count_but_super_like_counts_as_a_like(): void
     {
         $me = User::factory()->create();
         $a = $this->item();
@@ -46,7 +46,20 @@ class SwipeTest extends TestCase
         $this->actingAs($me)->postJson('/api/swipes', ['item_id' => $b->id, 'action' => 'super_like'])->assertCreated();
 
         $this->assertSame(0, $a->fresh()->likes_count);
-        $this->assertSame(0, $b->fresh()->likes_count);
+        $this->assertSame(1, $b->fresh()->likes_count);
+    }
+
+    public function test_switching_between_like_and_super_like_keeps_the_count_stable(): void
+    {
+        $me = User::factory()->create();
+        $item = $this->item();
+
+        $this->actingAs($me)->postJson('/api/swipes', ['item_id' => $item->id, 'action' => 'like'])->assertCreated();
+        $this->actingAs($me)->postJson('/api/swipes', ['item_id' => $item->id, 'action' => 'super_like'])->assertCreated();
+        $this->assertSame(1, $item->fresh()->likes_count); // ne baisse plus
+
+        $this->actingAs($me)->postJson('/api/swipes', ['item_id' => $item->id, 'action' => 'pass'])->assertCreated();
+        $this->assertSame(0, $item->fresh()->likes_count);
     }
 
     public function test_repeating_or_changing_a_swipe_keeps_likes_count_consistent(): void

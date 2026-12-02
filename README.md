@@ -109,6 +109,8 @@ Toutes ces routes exigent un token. Seuls l'acheteur et le vendeur d'une convers
 | GET | `/api/conversations` | Mes conversations (acheteur ou vendeur), avec le dernier message |
 | GET | `/api/conversations/{id}/messages` | Messages ; `since=<date ISO>` pour le polling (messages plus récents) |
 | POST | `/api/conversations/{id}/messages` | Texte `{ "content" }` ou offre `{ "type": "offer", "offer_amount" }` |
+| GET | `/api/conversations/unread` | `{ messages, conversations }` : messages non lus (pastille de l'onglet Messages) |
+| POST | `/api/conversations/{id}/read` | Marque la conversation comme lue |
 | PATCH | `/api/messages/{id}/offer` | Le vendeur répond `{ "status": "accepted" \| "rejected" }` |
 
 Règles : seul l'acheteur fait une offre, strictement inférieure au prix, une seule offre en attente à la fois, et uniquement tant que l'article est disponible. Les messages `system` sont créés par le serveur (réponse à une offre, paiement reçu).
@@ -121,6 +123,8 @@ Règles : seul l'acheteur fait une offre, strictement inférieure au prix, une s
 | GET | `/api/orders` | Mes commandes (`?role=buyer` ou `?role=seller`) |
 | GET | `/api/orders/{id}` | Détail ; le code PIN n'est visible que par l'acheteur |
 | POST | `/api/orders/{id}/confirm-delivery` | `{ "pin": "1234" }` : le **vendeur** saisit le PIN donné par l'acheteur à la remise |
+| POST | `/api/orders/{id}/cancel` | Le **vendeur** annule une vente payée : l'acheteur est remboursé, l'article redevient disponible |
+| POST | `/api/orders/{id}/dispute` | `{ "reason" }` : acheteur ou vendeur signale un problème, la remise est suspendue |
 | POST | `/api/webhooks/paystack` | Webhook Paystack (sans token, signature HMAC-SHA512 obligatoire) |
 
 **Déroulé** : checkout (`pending_payment`, article toujours disponible) → l'acheteur paie → webhook `charge.success` → `paid_in_escrow` et article `reserved`, le vendeur est prévenu dans la conversation → remise en main propre, le vendeur saisit le PIN → `completed`, article `sold`, le vendeur reçoit le **prix de l'article** dans `wallet_balance` (les frais de protection acheteur restent à la plateforme).
@@ -130,6 +134,23 @@ Règles : seul l'acheteur fait une offre, strictement inférieure au prix, une s
 **Sécurité** : le checkout verrouille l'article (`lockForUpdate`) ; le webhook vérifie la signature sur le corps brut avant tout traitement, contrôle montant et devise, et est idempotent ; si deux acheteurs paient le même article, le second est remboursé automatiquement ; le PIN est bloqué après 5 essais erronés par commande.
 
 **Configuration Paystack** : renseigner `PAYSTACK_SECRET_KEY` (et éventuellement `PAYSTACK_CALLBACK_URL`) dans Render, puis déclarer `https://<votre-service>.onrender.com/api/webhooks/paystack` comme URL de webhook dans le tableau de bord Paystack. Commencer avec la clé de test (`sk_test_…`).
+
+## Notifications push (Android)
+
+Chaque nouveau message, offre, réponse à une offre, paiement reçu ou décision sur une commande envoie une notification à l'autre participant ; toucher la notification ouvre la conversation. Envoi direct à Firebase Cloud Messaging (API HTTP v1), après la réponse HTTP, sans jamais bloquer ni faire échouer l'action. Un jeton révoqué est supprimé automatiquement.
+
+| Méthode | Route | Description |
+|---|---|---|
+| POST | `/api/devices` | `{ "token", "platform": "android" }` : enregistre le jeton FCM du téléphone (transféré au compte courant s'il appartenait à un autre) |
+| DELETE | `/api/devices` | `{ "token" }` : retire le jeton (déconnexion) |
+
+**Configuration (Firebase, gratuit)** : 1) console.firebase.google.com → créer un projet → ajouter une application Android de package `com.flipit.app` → télécharger `google-services.json` et le placer dans `mobile/` (il est ignoré par git ; l'application est reconstruite avec) ; 2) Paramètres du projet → Comptes de service → générer une clé privée (fichier JSON) → coller son contenu dans la variable Render `FIREBASE_CREDENTIALS` (jamais dans le dépôt). Sans ces deux éléments, l'application fonctionne normalement, sans notifications.
+
+## Administration
+
+Le compte administrateur est créé (ou promu) à chaque déploiement par `AdminSeeder` à partir de `ADMIN_EMAIL` et `ADMIN_PASSWORD` (12 caractères minimum), à renseigner dans Render ; ne jamais les écrire dans le dépôt. L'écran **Administration** apparaît alors dans le Profil de l'application, uniquement pour ce compte.
+
+Routes `/api/admin/*` (`auth:sanctum` + rôle admin ; un compte suspendu ne peut plus se connecter) : `stats`, `orders` (liste filtrable, détail, `refund`, `release`, `unlock-pin`), `users` (recherche, `block`, `unblock`), `items` (retrait), `collections` et `categories` (gestion d'Explore), `audit`. Toute décision exige une raison et est inscrite dans le journal. Un remboursement passe d'abord par Paystack ; la commande n'est marquée remboursée qu'une fois Paystack d'accord. Les commandes payées non remises depuis `stuck_order_days` (3) jours sont signalées « à traiter ».
 
 ## Données de démonstration
 

@@ -46,4 +46,40 @@ export const ORDER_STATUS: Record<string, { label: string; tone: 'success' | 'wa
   completed: { label: 'Terminée', tone: 'success' },
   disputed: { label: 'En litige', tone: 'warning' },
   refunded: { label: 'Remboursée', tone: 'neutral' },
+  cancelled: { label: 'Annulée', tone: 'neutral' },
+};
+
+/** Une offre acceptée n'est valable que 24 h : même durée que le serveur (OFFER_VALIDITY_HOURS). */
+export const OFFER_VALIDITY_HOURS = 24;
+
+/** true tant que l'offre acceptée à `acceptedAt` est encore valable. */
+export function isOfferStillValid(acceptedAt: string, now: Date = new Date()): boolean {
+  return now.getTime() - new Date(acceptedAt).getTime() < OFFER_VALIDITY_HOURS * 3600 * 1000;
+}
+
+/** Badge compact : « 3 », « 99+ ». */
+export function formatBadgeCount(count: number): string | undefined {
+  if (count <= 0) return undefined;
+  return count > 99 ? '99+' : String(count);
+}
+
+/** « 02/12 à 14:05 » */
+export function formatDateTime(iso: string): string {
+  const d = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)} à ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+export const AUDIT_LABELS: Record<string, string> = {
+  'order.refund': 'Remboursement',
+  'order.release': 'Vente validée',
+  'order.unlock_pin': 'PIN débloqué',
+  'user.block': 'Compte suspendu',
+  'user.unblock': 'Compte réactivé',
+  'item.remove': 'Article retiré',
+  'collection.create': 'Collection créée',
+  'collection.update': 'Collection modifiée',
+  'collection.delete': 'Collection supprimée',
+  'category.create': 'Catégorie créée',
+  'category.update': 'Catégorie modifiée',
 };

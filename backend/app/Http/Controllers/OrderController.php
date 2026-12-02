@@ -7,13 +7,14 @@ use App\Models\Conversation;
 use App\Models\Item;
 use App\Models\Message;
 use App\Models\Order;
+use App\Services\OrderSettlement;
 use App\Services\PaystackService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class OrderController extends Controller
 {
@@ -78,7 +79,9 @@ class OrderController extends Controller
             );
         } catch (PaystackException $e) {
             Log::error('Paystack initialize failed', ['order_id' => $order->id, 'error' => $e->getMessage()]);
-            $order->delete(); // jamais transmise à Paystack : sans conséquence
+            // On garde la trace : Paystack a pu créer la transaction même si sa réponse s'est perdue.
+            // Si elle est payée un jour, le webhook la rembourse (voir WebhookController).
+            $order->update(['status' => 'cancelled', 'resolution_note' => 'paystack_initialize_failed']);
 
             return response()->json(['message' => 'Le paiement est momentanément indisponible. Réessayez dans un instant.'], 502);
         }
@@ -99,7 +102,8 @@ class OrderController extends Controller
             ->where(fn ($q) => $q->where('buyer_id', $userId)->orWhere('seller_id', $userId))
             ->when($request->query('role') === 'buyer', fn ($q) => $q->where('buyer_id', $userId))
             ->when($request->query('role') === 'seller', fn ($q) => $q->where('seller_id', $userId))
-            // une commande jamais payée n'intéresse pas le vendeur
+            // les commandes abandonnées n'intéressent personne ; une commande jamais payée n'intéresse pas le vendeur
+            ->where('status', '!=', 'cancelled')
             ->where(fn ($q) => $q->where('buyer_id', $userId)->orWhere('status', '!=', 'pending_payment'))
             ->orderByDesc('created_at')
             ->limit(100)
@@ -122,8 +126,12 @@ class OrderController extends Controller
     /**
      * Le vendeur saisit le code PIN que l'acheteur lui communique à la remise de l'article :
      * la commande est terminée, l'article vendu, et les fonds sont libérés vers son portefeuille.
+     *
+     * Les essais erronés sont comptés DANS la base, sous le verrou de la commande : des requêtes
+     * parallèles passent donc l'une après l'autre et ne peuvent pas dépasser la limite (un PIN n'a que
+     * 10 000 combinaisons), et le compteur survit aux redémarrages du serveur.
      */
-    public function confirmDelivery(Request $request, Order $order): JsonResponse
+    public function confirmDelivery(Request $request, Order $order, OrderSettlement $settlement): JsonResponse
     {
         $data = $request->validate(['pin' => ['required', 'digits:4']], [
             'pin.required' => 'Le code PIN est obligatoire.',
@@ -136,30 +144,117 @@ class OrderController extends Controller
             return response()->json(['message' => 'Seul le vendeur peut confirmer la remise.'], 403);
         }
 
-        $key = 'order-pin:'.$order->id;
         $maxAttempts = (int) config('flipit.pin_max_attempts');
 
-        if (RateLimiter::tooManyAttempts($key, $maxAttempts)) {
-            return response()->json(['message' => 'Trop de tentatives. Réessayez plus tard.'], 429);
-        }
-
-        $result = DB::transaction(function () use ($order, $data, $key, $user) {
+        $result = DB::transaction(function () use ($order, $data, $maxAttempts, $settlement) {
             $locked = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
 
-            if (! in_array($locked->status, ['paid_in_escrow', 'shipped', 'delivered'], true)) {
+            if (! in_array($locked->status, Order::AWAITING_HANDOVER_STATUSES, true)) {
                 return ['error' => ["Cette commande n'est pas en attente de remise.", 422]];
             }
 
-            if (! hash_equals((string) $locked->delivery_pin, $data['pin'])) {
-                RateLimiter::hit($key, (int) config('flipit.pin_lockout_minutes') * 60);
-
-                return ['wrong_pin' => true];
+            // Verrouillée après trop d'essais : même le bon code est refusé jusqu'à la fin du blocage
+            if ($locked->pin_locked_until && $locked->pin_locked_until->isFuture()) {
+                return ['locked' => max(1, (int) ceil(now()->diffInSeconds($locked->pin_locked_until, false) / 60))];
             }
 
-            $locked->update(['status' => 'completed', 'completed_at' => now()]);
-            Item::whereKey($locked->item_id)->lockForUpdate()->update(['status' => 'sold']);
-            // Le vendeur reçoit le prix de l'article ; les frais de protection restent à la plateforme
-            $user->newQuery()->whereKey($user->id)->increment('wallet_balance', $locked->item_price);
+            if (! hash_equals((string) $locked->delivery_pin, $data['pin'])) {
+                $attempts = $locked->pin_attempts + 1;
+
+                if ($attempts >= $maxAttempts) {
+                    $locked->update(['pin_attempts' => 0, 'pin_locked_until' => now()->addMinutes((int) config('flipit.pin_lockout_minutes'))]);
+
+                    return ['wrong_pin' => 0];
+                }
+
+                $locked->update(['pin_attempts' => $attempts]);
+
+                return ['wrong_pin' => $maxAttempts - $attempts];
+            }
+
+            return ['order' => $settlement->completeLocked($locked)];
+        });
+
+        if (isset($result['error'])) {
+            return response()->json(['message' => $result['error'][0]], $result['error'][1]);
+        }
+
+        if (isset($result['locked'])) {
+            return response()->json([
+                'message' => "Trop de tentatives. Réessayez dans {$result['locked']} minute(s).",
+                'retry_after_minutes' => $result['locked'],
+            ], 429);
+        }
+
+        if (isset($result['wrong_pin'])) {
+            return response()->json(['message' => 'Code PIN incorrect.', 'remaining_attempts' => $result['wrong_pin']], 422);
+        }
+
+        return response()->json(['data' => $this->present($this->withRelations($result['order']), $user->id)]);
+    }
+
+    /**
+     * Le vendeur renonce à la vente : l'acheteur est remboursé et l'article est de nouveau en vente.
+     * Possible tant que la remise n'a pas eu lieu.
+     */
+    public function cancel(Request $request, Order $order, OrderSettlement $settlement): JsonResponse
+    {
+        $user = $request->user();
+
+        if ($order->seller_id !== $user->id) {
+            return response()->json(['message' => 'Seul le vendeur peut annuler la vente.'], 403);
+        }
+
+        try {
+            $settlement->refund($order, 'cancelled_by_seller', "Vente annulée par le vendeur : l'acheteur est remboursé.");
+        } catch (PaystackException $e) {
+            Log::error('Remboursement (annulation vendeur) échoué', ['order_id' => $order->id, 'error' => $e->getMessage()]);
+
+            return response()->json(['message' => 'Le remboursement est momentanément impossible. Réessayez dans un instant.'], 502);
+        } catch (ValidationException $e) {
+            return response()->json(['message' => $e->validator->errors()->first()], 422);
+        }
+
+        return response()->json(['data' => $this->present($this->withRelations($order->fresh()), $user->id)]);
+    }
+
+    /**
+     * L'acheteur ou le vendeur signale un problème : la commande passe en litige et la remise (donc la
+     * libération des fonds) est suspendue jusqu'à la décision de notre équipe.
+     */
+    public function dispute(Request $request, Order $order): JsonResponse
+    {
+        $data = $request->validate(['reason' => ['required', 'string', 'min:10', 'max:500']], [
+            'reason.required' => 'Expliquez le problème.',
+            'reason.min' => 'Expliquez le problème en quelques mots (10 caractères minimum).',
+            'reason.max' => 'Le message est trop long (500 caractères maximum).',
+        ]);
+
+        $user = $request->user();
+
+        if (! in_array($user->id, [$order->buyer_id, $order->seller_id], true)) {
+            return response()->json(['message' => 'Cette commande ne vous concerne pas.'], 403);
+        }
+
+        $result = DB::transaction(function () use ($order, $data, $user) {
+            $locked = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+
+            if (! in_array($locked->status, Order::AWAITING_HANDOVER_STATUSES, true)) {
+                return ['error' => ["Cette commande ne peut plus être contestée.", 422]];
+            }
+
+            $locked->update(['status' => 'disputed', 'dispute_reason' => $data['reason'], 'disputed_at' => now()]);
+
+            $conversation = Conversation::firstOrCreate(
+                ['item_id' => $locked->item_id, 'buyer_id' => $locked->buyer_id],
+                ['seller_id' => $locked->seller_id, 'last_message_at' => now()],
+            );
+            $conversation->messages()->create([
+                'sender_id' => $user->id,
+                'type' => 'system',
+                'content' => "Un litige a été ouvert. Notre équipe examine la commande ; la remise est suspendue d'ici là.",
+            ]);
+            $conversation->update(['last_message_at' => now()]);
 
             return ['order' => $locked];
         });
@@ -168,15 +263,7 @@ class OrderController extends Controller
             return response()->json(['message' => $result['error'][0]], $result['error'][1]);
         }
 
-        if (isset($result['wrong_pin'])) {
-            $remaining = max(0, $maxAttempts - RateLimiter::attempts($key));
-
-            return response()->json(['message' => 'Code PIN incorrect.', 'remaining_attempts' => $remaining], 422);
-        }
-
-        RateLimiter::clear($key);
-
-        return response()->json(['data' => $this->present($result['order']->load(['item:id,title,images', 'buyer:id,full_name,avatar_url', 'seller:id,full_name,avatar_url']), $user->id)]);
+        return response()->json(['data' => $this->present($this->withRelations($result['order']), $user->id)]);
     }
 
     /**
@@ -229,7 +316,11 @@ class OrderController extends Controller
         ];
     }
 
-    /** Prix négocié : dernière offre acceptée de l'acheteur sur cet article, sans jamais dépasser le prix affiché. */
+    /**
+     * Prix négocié : dernière offre acceptée de l'acheteur sur cet article, sans jamais dépasser le prix
+     * affiché. Une offre n'est valable que quelques heures APRÈS son acceptation (`updated_at` du message,
+     * mis à jour quand le vendeur répond) : une vieille acceptation ne doit pas écraser des conditions plus récentes.
+     */
     private function negotiatedPrice(Item $item, string $buyerId): float
     {
         $conversationId = Conversation::where('item_id', $item->id)->where('buyer_id', $buyerId)->value('id');
@@ -237,7 +328,8 @@ class OrderController extends Controller
         $accepted = $conversationId
             ? Message::where('conversation_id', $conversationId)
                 ->where('type', 'offer')->where('offer_status', 'accepted')
-                ->latest('created_at')->value('offer_amount')
+                ->where('updated_at', '>=', now()->subHours((int) config('flipit.offer_validity_hours')))
+                ->latest('updated_at')->value('offer_amount')
             : null;
 
         return $accepted !== null ? min((float) $accepted, (float) $item->price) : (float) $item->price;
@@ -266,11 +358,18 @@ class OrderController extends Controller
             'total_paid' => $order->total_paid,
             'currency' => config('flipit.currency'),
             // Le PIN n'est visible que par l'acheteur, qui le remet au vendeur à la livraison
-            'delivery_pin' => $isBuyer && in_array($order->status, ['pending_payment', 'paid_in_escrow', 'shipped', 'delivered'], true)
+            'delivery_pin' => $isBuyer && in_array($order->status, ['pending_payment', 'paid_in_escrow', 'shipped', 'delivered', 'disputed'], true)
                 ? $order->delivery_pin : null,
             'paystack_reference' => $isBuyer ? $order->paystack_reference : null,
+            'dispute_reason' => $order->dispute_reason,
+            'resolution_note' => $order->resolution_note,
             'created_at' => $order->created_at,
             'completed_at' => $order->completed_at,
         ];
+    }
+
+    private function withRelations(Order $order): Order
+    {
+        return $order->load(['item:id,title,images', 'buyer:id,full_name,avatar_url', 'seller:id,full_name,avatar_url']);
     }
 }

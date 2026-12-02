@@ -1,0 +1,46 @@
+import type {
+  AdminCategory,
+  AdminCollection,
+  AdminItem,
+  AdminOrder,
+  AdminStats,
+  AdminUser,
+  AuditEntry,
+  Page,
+} from '@/lib/types';
+import { api } from './api';
+
+type Query = Record<string, string | number | boolean | undefined>;
+
+export const adminService = {
+  stats: () => api<{ data: AdminStats }>('/admin/stats').then((r) => r.data),
+
+  orders: (query: Query) => api<Page<AdminOrder>>('/admin/orders', { query }),
+  order: (id: string) => api<{ data: AdminOrder }>(`/admin/orders/${id}`).then((r) => r.data),
+  refundOrder: (id: string, note: string) =>
+    api<{ data: AdminOrder }>(`/admin/orders/${id}/refund`, { method: 'POST', body: { note } }).then((r) => r.data),
+  releaseOrder: (id: string, note: string) =>
+    api<{ data: AdminOrder }>(`/admin/orders/${id}/release`, { method: 'POST', body: { note } }).then((r) => r.data),
+  unlockPin: (id: string) => api<{ data: AdminOrder }>(`/admin/orders/${id}/unlock-pin`, { method: 'POST' }).then((r) => r.data),
+
+  users: (query: Query) => api<Page<AdminUser>>('/admin/users', { query }),
+  blockUser: (id: string, reason: string) =>
+    api<{ data: AdminUser }>(`/admin/users/${id}/block`, { method: 'POST', body: { reason } }).then((r) => r.data),
+  unblockUser: (id: string) => api<{ data: AdminUser }>(`/admin/users/${id}/unblock`, { method: 'POST' }).then((r) => r.data),
+
+  items: (query: Query) => api<Page<AdminItem>>('/admin/items', { query }),
+  removeItem: (id: string, reason: string) => api<{ message: string }>(`/admin/items/${id}`, { method: 'DELETE', body: { reason } }),
+
+  collections: () => api<{ data: AdminCollection[] }>('/admin/collections').then((r) => r.data),
+  createCollection: (body: Partial<AdminCollection>) => api<{ data: AdminCollection }>('/admin/collections', { method: 'POST', body }).then((r) => r.data),
+  updateCollection: (id: number, body: Partial<AdminCollection>) =>
+    api<{ data: AdminCollection }>(`/admin/collections/${id}`, { method: 'PATCH', body }).then((r) => r.data),
+  deleteCollection: (id: number) => api<{ message: string }>(`/admin/collections/${id}`, { method: 'DELETE' }),
+
+  categories: () => api<{ data: AdminCategory[] }>('/admin/categories').then((r) => r.data),
+  createCategory: (name: string) => api<{ data: AdminCategory }>('/admin/categories', { method: 'POST', body: { name } }).then((r) => r.data),
+  updateCategory: (id: number, body: Partial<Pick<AdminCategory, 'name' | 'is_active' | 'sort_order'>>) =>
+    api<{ data: AdminCategory }>(`/admin/categories/${id}`, { method: 'PATCH', body }).then((r) => r.data),
+
+  audit: () => api<{ data: AuditEntry[] }>('/admin/audit').then((r) => r.data),
+};

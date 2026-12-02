@@ -217,4 +217,22 @@ class ItemTest extends TestCase
 
         $this->getJson("/api/items/{$item->id}")->assertUnauthorized();
     }
+
+    public function test_signature_ignores_stray_spaces_newlines_and_quotes_in_the_configuration(): void
+    {
+        // Cas réel : variable collée avec un espace, un retour à la ligne ou des guillemets sur l'hébergeur
+        config([
+            'services.cloudinary.cloud_name' => " demo-cloud\n",
+            'services.cloudinary.api_key' => '"123456"',
+            'services.cloudinary.api_secret' => ' secret ',
+        ]);
+        $me = User::factory()->create();
+
+        $data = $this->actingAs($me)->postJson('/api/uploads/signature')->assertOk()->json();
+
+        $this->assertSame('https://api.cloudinary.com/v1_1/demo-cloud/image/upload', $data['upload_url']);
+        $this->assertSame('demo-cloud', $data['cloud_name']);
+        $this->assertSame('123456', $data['api_key']);
+        $this->assertSame(sha1("folder=flipit/items/{$me->id}&timestamp={$data['timestamp']}secret"), $data['signature']);
+    }
 }

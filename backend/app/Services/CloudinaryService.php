@@ -16,18 +16,27 @@ class CloudinaryService
     /** Vue détail : haute définition, plafonnée. */
     private const FULL_TRANSFORM = 'c_limit,w_1600,h_2000,q_auto:good,f_webp';
 
+    /**
+     * Valeur de configuration nettoyée : un espace, un retour à la ligne ou des guillemets collés avec la
+     * variable dans le tableau de bord de l'hébergeur ne doivent pas casser l'adresse ou la signature.
+     */
+    private function setting(string $key): string
+    {
+        return trim((string) config("services.cloudinary.{$key}"), " \t\n\r\0\x0B\"'");
+    }
+
     public function isConfigured(): bool
     {
-        return filled(config('services.cloudinary.cloud_name'))
-            && filled(config('services.cloudinary.api_key'))
-            && filled(config('services.cloudinary.api_secret'));
+        return filled($this->setting('cloud_name'))
+            && filled($this->setting('api_key'))
+            && filled($this->setting('api_secret'));
     }
 
     /** Noms (jamais les valeurs) des variables de configuration absentes : pour les logs et le diagnostic. */
     public function missingConfig(): array
     {
         return collect(['cloud_name' => 'CLOUDINARY_CLOUD_NAME', 'api_key' => 'CLOUDINARY_API_KEY', 'api_secret' => 'CLOUDINARY_API_SECRET'])
-            ->filter(fn ($env, $key) => blank(config("services.cloudinary.{$key}")))
+            ->filter(fn ($env, $key) => blank($this->setting($key)))
             ->values()
             ->all();
     }
@@ -35,7 +44,7 @@ class CloudinaryService
     /** Dossier réservé à un vendeur, ex : flipit/items/<user_id>. */
     public function folderFor(string $userId): string
     {
-        return trim(config('services.cloudinary.items_folder'), '/').'/'.$userId;
+        return trim((string) config('services.cloudinary.items_folder'), '/ ').'/'.$userId;
     }
 
     /**
@@ -55,12 +64,12 @@ class CloudinaryService
         ];
 
         return [
-            'cloud_name' => config('services.cloudinary.cloud_name'),
-            'api_key' => config('services.cloudinary.api_key'),
+            'cloud_name' => $this->setting('cloud_name'),
+            'api_key' => $this->setting('api_key'),
             'timestamp' => $params['timestamp'],
             'folder' => $params['folder'],
             'signature' => $this->sign($params),
-            'upload_url' => 'https://api.cloudinary.com/v1_1/'.config('services.cloudinary.cloud_name').'/image/upload',
+            'upload_url' => 'https://api.cloudinary.com/v1_1/'.$this->setting('cloud_name').'/image/upload',
         ];
     }
 
@@ -86,7 +95,7 @@ class CloudinaryService
     {
         return sprintf(
             'https://res.cloudinary.com/%s/image/upload/%s/%s',
-            config('services.cloudinary.cloud_name'),
+            $this->setting('cloud_name'),
             $transformation,
             $publicId
         );
@@ -99,6 +108,6 @@ class CloudinaryService
 
         $toSign = collect($params)->map(fn ($v, $k) => "{$k}={$v}")->implode('&');
 
-        return sha1($toSign.config('services.cloudinary.api_secret'));
+        return sha1($toSign.$this->setting('api_secret'));
     }
 }

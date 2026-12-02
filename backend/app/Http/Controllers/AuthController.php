@@ -44,6 +44,10 @@ class AuthController extends Controller
             ]);
         }
 
+        if ($user->isBlocked()) {
+            throw ValidationException::withMessages(['email' => ['Votre compte est suspendu. Contactez le support.']]);
+        }
+
         return response()->json([
             'user' => $user,
             'token' => $user->createToken($data['device_name'] ?? 'mobile')->plainTextToken,

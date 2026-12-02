@@ -194,7 +194,7 @@ class PaymentTest extends TestCase
         Http::assertNothingSent();
     }
 
-    public function test_checkout_leaves_no_order_when_paystack_fails(): void
+    public function test_checkout_keeps_a_cancelled_order_when_paystack_fails(): void
     {
         Http::fake(['api.paystack.co/*' => Http::response(['status' => false, 'message' => 'Invalid key'], 401)]);
         $buyer = User::factory()->create();
@@ -202,8 +202,12 @@ class PaymentTest extends TestCase
 
         $this->actingAs($buyer)->postJson('/api/orders/checkout', ['item_id' => $item->id])->assertStatus(502);
 
-        $this->assertDatabaseCount('orders', 0);
+        // La commande est conservée (annulée) : Paystack a pu créer la transaction même si sa réponse s'est perdue
+        $this->assertDatabaseCount('orders', 1);
+        $this->assertSame('cancelled', Order::first()->status);
         $this->assertSame('available', $item->fresh()->status);
+        // et elle n'apparaît dans la liste de personne
+        $this->assertCount(0, $this->actingAs($buyer)->getJson('/api/orders')->json('data'));
     }
 
     public function test_checkout_fails_cleanly_when_paystack_is_not_configured(): void
@@ -212,7 +216,7 @@ class PaymentTest extends TestCase
         $buyer = User::factory()->create();
 
         $this->actingAs($buyer)->postJson('/api/orders/checkout', ['item_id' => $this->item()->id])->assertStatus(502);
-        $this->assertDatabaseCount('orders', 0);
+        $this->assertSame('cancelled', Order::first()->status);
     }
 
     // ---------- Webhook ----------
@@ -279,16 +283,22 @@ class PaymentTest extends TestCase
         $this->assertDatabaseCount('messages', 1);
     }
 
-    public function test_webhook_with_wrong_amount_or_currency_does_not_validate_the_order(): void
+    public function test_webhook_with_wrong_amount_or_currency_refunds_instead_of_validating_the_order(): void
     {
-        $item = $this->item();
-        $order = $this->pendingOrder($item, User::factory()->create());
+        $this->fakePaystackOk();
 
-        $this->webhook($this->chargeSuccess($order, ['amount' => 100]))->assertOk();
-        $this->webhook($this->chargeSuccess($order, ['currency' => 'NGN']))->assertOk();
+        foreach (['amount' => 100, 'currency' => 'NGN'] as $field => $wrong) {
+            $item = $this->item();
+            $order = $this->pendingOrder($item, User::factory()->create());
 
-        $this->assertSame('pending_payment', $order->fresh()->status);
-        $this->assertSame('available', $item->fresh()->status);
+            $this->webhook($this->chargeSuccess($order, [$field => $wrong]))->assertOk();
+
+            // Ni réservée ni validée, et surtout pas oubliée : l'acheteur est remboursé
+            $this->assertSame('refunded', $order->fresh()->status);
+            $this->assertSame('amount_mismatch', $order->fresh()->resolution_note);
+            $this->assertSame('available', $item->fresh()->status);
+            Http::assertSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/refund') && $r['transaction'] === $order->paystack_reference);
+        }
     }
 
     public function test_other_events_and_unknown_references_are_acknowledged_without_effect(): void
@@ -531,5 +541,240 @@ class PaymentTest extends TestCase
     public function test_payment_return_page_is_public_and_in_french(): void
     {
         $this->get('/payment/return')->assertOk()->assertSee('Retournez dans l’application', false)->assertSee('flipit://orders', false);
+    }
+
+    // ---------- Revue de code : paiements sans commande ----------
+
+    private function refundsSent(): int
+    {
+        return Http::recorded(fn (HttpRequest $r) => str_ends_with($r->url(), '/refund'))->count();
+    }
+
+    public function test_payment_for_an_unknown_flipit_reference_is_refunded_not_ignored(): void
+    {
+        $this->fakePaystackOk();
+
+        $this->webhook(['event' => 'charge.success', 'data' => ['reference' => 'flip-reponse-perdue', 'amount' => 1080000, 'currency' => 'XOF']])->assertOk();
+
+        Http::assertSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/refund') && $r['transaction'] === 'flip-reponse-perdue');
+    }
+
+    public function test_payment_with_a_foreign_reference_is_never_refunded(): void
+    {
+        $this->fakePaystackOk();
+
+        // un autre usage du même compte Paystack : on ne touche pas à ce paiement
+        $this->webhook(['event' => 'charge.success', 'data' => ['reference' => 'autre-boutique-42', 'amount' => 500000, 'currency' => 'XOF']])->assertOk();
+
+        $this->assertSame(0, $this->refundsSent());
+    }
+
+    public function test_paying_an_abandoned_order_refunds_the_buyer(): void
+    {
+        $this->fakePaystackOk();
+        $item = $this->item();
+        $order = $this->pendingOrder($item, User::factory()->create(), ['status' => 'cancelled']);
+
+        $this->webhook($this->chargeSuccess($order))->assertOk();
+
+        $this->assertSame('refunded', $order->fresh()->status);
+        $this->assertSame('paid_after_cancellation', $order->fresh()->resolution_note);
+        $this->assertSame('available', $item->fresh()->status);
+        $this->assertSame(1, $this->refundsSent());
+    }
+
+    public function test_refund_is_not_repeated_when_the_webhook_is_replayed(): void
+    {
+        $this->fakePaystackOk();
+        $order = $this->pendingOrder($this->item(), User::factory()->create(), ['status' => 'cancelled']);
+
+        $this->webhook($this->chargeSuccess($order))->assertOk();
+        $this->webhook($this->chargeSuccess($order))->assertOk();
+        $this->webhook($this->chargeSuccess($order))->assertOk();
+
+        $this->assertSame(1, $this->refundsSent());
+    }
+
+    // ---------- Revue de code : PIN ----------
+
+    public function test_wrong_pins_are_counted_in_the_database(): void
+    {
+        $item = $this->item();
+        $order = $this->paidOrder($item, User::factory()->create());
+        $seller = User::find($item->seller_id);
+
+        $this->actingAs($seller)->postJson("/api/orders/{$order->id}/confirm-delivery", ['pin' => '1111'])->assertUnprocessable();
+        $this->actingAs($seller)->postJson("/api/orders/{$order->id}/confirm-delivery", ['pin' => '2222'])->assertUnprocessable();
+
+        $this->assertSame(2, Order::withoutGlobalScopes()->find($order->id)->pin_attempts);
+    }
+
+    public function test_pin_lock_survives_a_cache_reset_and_a_server_restart(): void
+    {
+        $item = $this->item();
+        $order = $this->paidOrder($item, User::factory()->create());
+        $seller = User::find($item->seller_id);
+
+        foreach (['1111', '2222', '3333', '4444', '5555'] as $wrong) {
+            $this->actingAs($seller)->postJson("/api/orders/{$order->id}/confirm-delivery", ['pin' => $wrong])->assertUnprocessable();
+        }
+
+        // Un redémarrage de Render efface le cache (disque éphémère) : le blocage, lui, est dans la base
+        \Illuminate\Support\Facades\Cache::flush();
+
+        $this->actingAs($seller)->postJson("/api/orders/{$order->id}/confirm-delivery", ['pin' => '4821'])
+            ->assertStatus(429)->assertJsonStructure(['retry_after_minutes']);
+        $this->assertSame('paid_in_escrow', $order->fresh()->status);
+    }
+
+    public function test_pin_lock_ends_after_the_lockout_delay(): void
+    {
+        $item = $this->item();
+        $order = $this->paidOrder($item, User::factory()->create());
+        $seller = User::find($item->seller_id);
+
+        foreach (['1111', '2222', '3333', '4444', '5555'] as $wrong) {
+            $this->actingAs($seller)->postJson("/api/orders/{$order->id}/confirm-delivery", ['pin' => $wrong]);
+        }
+        $this->actingAs($seller)->postJson("/api/orders/{$order->id}/confirm-delivery", ['pin' => '4821'])->assertStatus(429);
+
+        $this->travel(config('flipit.pin_lockout_minutes') + 1)->minutes();
+
+        $this->actingAs($seller)->postJson("/api/orders/{$order->id}/confirm-delivery", ['pin' => '4821'])->assertOk();
+        $this->assertSame('completed', $order->fresh()->status);
+    }
+
+    public function test_a_successful_pin_resets_the_failure_counter(): void
+    {
+        $item = $this->item();
+        $order = $this->paidOrder($item, User::factory()->create());
+        $seller = User::find($item->seller_id);
+
+        $this->actingAs($seller)->postJson("/api/orders/{$order->id}/confirm-delivery", ['pin' => '1111'])->assertUnprocessable();
+        $this->actingAs($seller)->postJson("/api/orders/{$order->id}/confirm-delivery", ['pin' => '4821'])->assertOk();
+
+        $this->assertSame(0, $order->fresh()->pin_attempts);
+    }
+
+    // ---------- Revue de code : sortie du séquestre ----------
+
+    public function test_seller_can_cancel_a_paid_order_and_the_buyer_is_refunded(): void
+    {
+        $this->fakePaystackOk();
+        $buyer = User::factory()->create();
+        $item = $this->item();
+        $order = $this->paidOrder($item, $buyer);
+        $seller = User::find($item->seller_id);
+
+        $this->actingAs($seller)->postJson("/api/orders/{$order->id}/cancel")
+            ->assertOk()->assertJsonPath('data.status', 'refunded');
+
+        Http::assertSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/refund') && $r['transaction'] === $order->paystack_reference);
+        $this->assertSame('available', $item->fresh()->status);   // l'article est de nouveau en vente
+        $this->assertSame('0.00', $seller->fresh()->wallet_balance); // le vendeur n'est pas crédité
+        $this->assertDatabaseHas('messages', ['type' => 'system', 'content' => "Vente annulée par le vendeur : l'acheteur est remboursé."]);
+    }
+
+    public function test_only_the_seller_can_cancel_and_a_cancel_cannot_be_repeated(): void
+    {
+        $this->fakePaystackOk();
+        $buyer = User::factory()->create();
+        $item = $this->item();
+        $order = $this->paidOrder($item, $buyer);
+        $seller = User::find($item->seller_id);
+
+        $this->actingAs($buyer)->postJson("/api/orders/{$order->id}/cancel")->assertForbidden();
+        $this->actingAs(User::factory()->create())->postJson("/api/orders/{$order->id}/cancel")->assertForbidden();
+
+        $this->actingAs($seller)->postJson("/api/orders/{$order->id}/cancel")->assertOk();
+        $this->actingAs($seller)->postJson("/api/orders/{$order->id}/cancel")->assertUnprocessable();
+
+        $this->assertSame(1, $this->refundsSent()); // jamais remboursé deux fois
+    }
+
+    public function test_a_completed_order_cannot_be_cancelled(): void
+    {
+        $this->fakePaystackOk();
+        $item = $this->item();
+        $order = $this->paidOrder($item, User::factory()->create());
+        $seller = User::find($item->seller_id);
+
+        $this->actingAs($seller)->postJson("/api/orders/{$order->id}/confirm-delivery", ['pin' => '4821'])->assertOk();
+        $this->actingAs($seller)->postJson("/api/orders/{$order->id}/cancel")->assertUnprocessable();
+
+        $this->assertSame('sold', $item->fresh()->status);
+        $this->assertSame('10000.00', $seller->fresh()->wallet_balance);
+    }
+
+    public function test_when_paystack_refuses_the_refund_nothing_changes(): void
+    {
+        $item = $this->item();
+        $order = $this->paidOrder($item, User::factory()->create());
+        Http::fake(['api.paystack.co/refund' => Http::response(['status' => false, 'message' => 'down'], 500)]);
+
+        $this->actingAs(User::find($item->seller_id))->postJson("/api/orders/{$order->id}/cancel")->assertStatus(502);
+
+        $this->assertSame('paid_in_escrow', $order->fresh()->status);
+        $this->assertSame('reserved', $item->fresh()->status);
+    }
+
+    public function test_a_dispute_suspends_the_handover(): void
+    {
+        $buyer = User::factory()->create();
+        $item = $this->item();
+        $order = $this->paidOrder($item, $buyer);
+        $seller = User::find($item->seller_id);
+
+        $this->actingAs($buyer)->postJson("/api/orders/{$order->id}/dispute", ['reason' => "L'article ne correspond pas aux photos."])
+            ->assertOk()->assertJsonPath('data.status', 'disputed')->assertJsonPath('data.dispute_reason', "L'article ne correspond pas aux photos.");
+
+        // la remise (donc la libération des fonds) est suspendue, même avec le bon PIN
+        $this->actingAs($seller)->postJson("/api/orders/{$order->id}/confirm-delivery", ['pin' => '4821'])->assertUnprocessable();
+        $this->assertSame('reserved', $item->fresh()->status);
+        $this->assertSame('0.00', $seller->fresh()->wallet_balance);
+        $this->assertDatabaseHas('messages', ['type' => 'system', 'content' => "Un litige a été ouvert. Notre équipe examine la commande ; la remise est suspendue d'ici là."]);
+    }
+
+    public function test_the_seller_can_open_a_dispute_too_and_outsiders_cannot(): void
+    {
+        $item = $this->item();
+        $order = $this->paidOrder($item, User::factory()->create());
+
+        $this->actingAs(User::factory()->create())->postJson("/api/orders/{$order->id}/dispute", ['reason' => 'Je ne suis pas concerné ici'])->assertForbidden();
+        $this->actingAs(User::find($item->seller_id))->postJson("/api/orders/{$order->id}/dispute", ['reason' => "L'acheteur ne se présente pas."])->assertOk();
+    }
+
+    public function test_a_dispute_needs_a_reason_and_a_pending_handover(): void
+    {
+        $buyer = User::factory()->create();
+        $item = $this->item();
+        $order = $this->paidOrder($item, $buyer);
+
+        $this->actingAs($buyer)->postJson("/api/orders/{$order->id}/dispute", [])->assertUnprocessable()->assertJsonValidationErrors(['reason']);
+        $this->actingAs($buyer)->postJson("/api/orders/{$order->id}/dispute", ['reason' => 'court'])->assertUnprocessable();
+
+        $pending = $this->pendingOrder($this->item(), $buyer);
+        $this->actingAs($buyer)->postJson("/api/orders/{$pending->id}/dispute", ['reason' => 'Je conteste cette commande non payée'])->assertUnprocessable();
+    }
+
+    // ---------- Revue de code : validité du prix négocié ----------
+
+    public function test_an_accepted_offer_is_only_honoured_for_a_limited_time(): void
+    {
+        $this->fakePaystackOk();
+        $buyer = User::factory()->create();
+        $item = $this->item();
+        $conversation = Conversation::create(['item_id' => $item->id, 'buyer_id' => $buyer->id, 'seller_id' => $item->seller_id]);
+        $offer = $conversation->messages()->create(['sender_id' => $buyer->id, 'type' => 'offer', 'offer_amount' => 5000, 'offer_status' => 'accepted']);
+
+        // acceptée à l'instant : honorée
+        $this->actingAs($buyer)->getJson("/api/orders/quote?item_id={$item->id}")->assertJsonPath('data.item_price', 5000)->assertJsonPath('data.negotiated', true);
+
+        // acceptée il y a plus de 24 h : le prix affiché s'applique de nouveau
+        \Illuminate\Support\Facades\DB::table('messages')->where('id', $offer->id)->update(['updated_at' => now()->subHours(25)]);
+
+        $this->actingAs($buyer)->getJson("/api/orders/quote?item_id={$item->id}")->assertJsonPath('data.item_price', 10000)->assertJsonPath('data.negotiated', false);
+        $this->actingAs($buyer)->postJson('/api/orders/checkout', ['item_id' => $item->id])->assertCreated();
+        $this->assertSame('10000.00', Order::latest('created_at')->first()->item_price);
     }
 }

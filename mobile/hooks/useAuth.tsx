@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import type { User } from '@/lib/types';
 import { ApiError, setUnauthorizedHandler } from '@/services/api';
 import { authService, type RegisterPayload } from '@/services/auth';
+import { unregisterPush } from '@/services/push';
 import { clearToken, getToken, saveToken } from '@/services/storage';
 
 type Status = 'loading' | 'signedOut' | 'signedIn' | 'error';
@@ -94,6 +95,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await startSession(token, me);
       },
       signOut: async () => {
+        await unregisterPush();
         try {
           await authService.logout();
         } catch {

@@ -45,6 +45,8 @@ class OfferController extends Controller
                 'content' => $data['status'] === 'accepted' ? 'Offre acceptée.' : 'Offre refusée.',
             ]);
             $conversation->update(['last_message_at' => now()]);
+            // Répondre à une offre, c'est avoir lu la conversation
+            $conversation->markReadFor($user->id);
 
             return ['message' => $locked->fresh()];
         });

@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from 'react-native';
 
 import { MessageBubble } from '@/components/chat/MessageBubble';
@@ -14,10 +14,12 @@ import { LoadingView } from '@/components/ui/LoadingView';
 import { useAuth } from '@/hooks/useAuth';
 import { useChatMessages } from '@/hooks/useChatMessages';
 import { CONVERSATIONS_KEY, useConversation } from '@/hooks/useConversations';
+import { UNREAD_KEY } from '@/hooks/useUnreadCount';
 import { useToast } from '@/hooks/useToast';
-import { formatPrice } from '@/lib/format';
+import { formatPrice, isOfferStillValid } from '@/lib/format';
 import { colors } from '@/lib/theme';
 import { ApiError } from '@/services/api';
+import { chatService } from '@/services/chat';
 
 const ITEM_STATUS = {
   available: { label: 'Disponible', tone: 'success' },
@@ -40,6 +42,24 @@ export default function ChatScreen() {
     void queryClient.invalidateQueries({ queryKey: ['conversation', id] });
   });
 
+  // Conversation lue : à l'ouverture, puis à chaque message de l'autre qui arrive pendant qu'on la regarde.
+  // Sans cela, la pastille de l'onglet Messages ne disparaîtrait jamais.
+  const lastMessageId = chat.messages[chat.messages.length - 1]?.id;
+  const markedUpTo = useRef<string | null>(null);
+  useEffect(() => {
+    if (!id || chat.status !== 'ready' || markedUpTo.current === (lastMessageId ?? 'none')) return;
+    markedUpTo.current = lastMessageId ?? 'none';
+    void chatService
+      .markRead(id)
+      .then(() => {
+        void queryClient.invalidateQueries({ queryKey: UNREAD_KEY });
+        void queryClient.invalidateQueries({ queryKey: CONVERSATIONS_KEY });
+      })
+      .catch(() => {
+        markedUpTo.current = null; // échec réseau : on réessaiera au prochain message
+      });
+  }, [id, chat.status, lastMessageId, queryClient]);
+
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [offerOpen, setOfferOpen] = useState(false);
@@ -60,7 +80,9 @@ export default function ChatScreen() {
   const canMakeOffer = isBuyer && item.status === 'available' && !hasPendingOffer;
   // Dernière offre acceptée : l'acheteur peut acheter à ce prix (le serveur l'applique au paiement)
   const acceptedOffer = [...chat.messages].reverse().find((m) => m.type === 'offer' && m.offer_status === 'accepted');
-  const canBuyAtOffer = isBuyer && item.status === 'available' && !!acceptedOffer && !hasPendingOffer;
+  // Une offre acceptée n'est valable que 24 h après la réponse du vendeur : au-delà, le prix affiché s'applique
+  const canBuyAtOffer =
+    isBuyer && item.status === 'available' && !!acceptedOffer && !hasPendingOffer && isOfferStillValid(acceptedOffer.updated_at);
   const status = ITEM_STATUS[item.status];
 
   async function sendText() {
@@ -136,7 +158,7 @@ export default function ChatScreen() {
       {canBuyAtOffer && acceptedOffer ? (
         <View className="mx-4 mb-2 flex-row items-center gap-3 rounded-2xl bg-green-50 p-3">
           <View className="flex-1">
-            <Text className="text-xs font-semibold uppercase text-green-700">Offre acceptée</Text>
+            <Text className="text-xs font-semibold uppercase text-green-700">Offre acceptée · valable 24 h</Text>
             <Text className="text-lg font-extrabold text-navy">{formatPrice(acceptedOffer.offer_amount ?? 0, item.currency)}</Text>
           </View>
           <View className="w-40">

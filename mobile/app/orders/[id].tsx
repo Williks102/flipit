@@ -9,6 +9,7 @@ import { AmountRows } from '@/components/orders/AmountRows';
 import { Avatar } from '@/components/ui/Avatar';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { ReasonSheet } from '@/components/ui/ReasonSheet';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { LoadingView } from '@/components/ui/LoadingView';
 import { TextField } from '@/components/ui/TextField';
@@ -22,6 +23,7 @@ import { ApiError } from '@/services/api';
 import { ordersService } from '@/services/orders';
 
 const AWAITING_HANDOVER = ['paid_in_escrow', 'shipped', 'delivered'];
+const PIN_VISIBLE = ['paid_in_escrow', 'shipped', 'delivered'];
 
 export default function OrderScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -74,6 +76,8 @@ export default function OrderScreen() {
       {isBuyer ? <BuyerPin order={order} /> : null}
       {!isBuyer && AWAITING_HANDOVER.includes(order.status) ? <SellerConfirm order={order} /> : null}
       {isBuyer && order.status === 'pending_payment' ? <PendingPayment order={order} /> : null}
+      {order.status === 'disputed' ? <DisputeNotice order={order} /> : null}
+      {AWAITING_HANDOVER.includes(order.status) ? <ProblemActions order={order} /> : null}
 
       {isBuyer ? (
         <AmountRows
@@ -112,9 +116,13 @@ function StatusHeader({ order }: { order: Order }) {
           ? ({ icon: 'checkmark-circle', color: colors.success, title: 'Commande terminée', text: 'Vous avez reçu votre article. Merci pour votre achat !' } as const)
           : ({ icon: 'checkmark-circle', color: colors.success, title: 'Vente terminée', text: `Vous avez été crédité de ${formatPrice(order.item_price, order.currency)} dans votre portefeuille.` } as const);
       case 'refunded':
-        return { icon: 'return-up-back', color: colors.muted, title: 'Commande remboursée', text: 'Cette commande a été remboursée. Le remboursement peut prendre quelques jours selon votre moyen de paiement.' } as const;
+        return isBuyer
+          ? ({ icon: 'return-up-back', color: colors.muted, title: 'Commande remboursée', text: 'Vous avez été remboursé. Le remboursement peut prendre quelques jours selon votre moyen de paiement.' } as const)
+          : ({ icon: 'return-up-back', color: colors.muted, title: 'Commande remboursée', text: 'L’acheteur a été remboursé et votre article est de nouveau en vente.' } as const);
+      case 'cancelled':
+        return { icon: 'close-circle-outline', color: colors.muted, title: 'Commande annulée', text: 'Cette commande n’a pas abouti.' } as const;
       default:
-        return { icon: 'alert-circle', color: colors.warning, title: 'Commande en litige', text: 'Notre équipe examine cette commande.' } as const;
+        return { icon: 'alert-circle', color: colors.warning, title: 'Commande en litige', text: 'Notre équipe examine cette commande. La remise est suspendue : le code PIN ne peut plus être saisi tant que le litige n’est pas réglé.' } as const;
     }
   })();
 
@@ -129,7 +137,7 @@ function StatusHeader({ order }: { order: Order }) {
 
 /** Code PIN de l'acheteur : à ne donner qu'au moment de la remise, en main propre. */
 function BuyerPin({ order }: { order: Order }) {
-  if (!order.delivery_pin || order.status === 'pending_payment') return null;
+  if (!order.delivery_pin || !PIN_VISIBLE.includes(order.status)) return null;
 
   return (
     <View className="items-center gap-3 rounded-2xl border-2 border-brand bg-brand-soft p-5" accessibilityLabel={`Votre code PIN de remise : ${order.delivery_pin.split('').join(' ')}`}>
@@ -219,6 +227,77 @@ function SellerConfirm({ order }: { order: Order }) {
       />
       <Button title="Confirmer et recevoir mon paiement" icon="checkmark-circle-outline" onPress={confirm} loading={loading} disabled={pin.length !== 4} />
       <Text className="text-xs text-muted">Demandez le code seulement quand l’acheteur a l’article en main. Après 5 essais erronés, la saisie est bloquée.</Text>
+    </View>
+  );
+}
+
+/** Litige ouvert : rappelle le motif signalé. */
+function DisputeNotice({ order }: { order: Order }) {
+  if (!order.dispute_reason) return null;
+
+  return (
+    <View className="gap-1 rounded-2xl border border-amber-300 bg-amber-50 p-4" accessibilityRole="alert">
+      <Text className="text-sm font-bold text-amber-800">Motif du litige</Text>
+      <Text className="text-base leading-6 text-ink">{order.dispute_reason}</Text>
+    </View>
+  );
+}
+
+/**
+ * Sortie du séquestre : ce qu'on peut faire quand la vente ne se passe pas comme prévu.
+ * - le vendeur peut annuler (l'acheteur est remboursé) ;
+ * - l'un ou l'autre peut signaler un problème (la remise est suspendue, l'équipe tranche).
+ */
+function ProblemActions({ order }: { order: Order }) {
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [disputeOpen, setDisputeOpen] = useState(false);
+  const isSeller = order.role === 'seller';
+
+  async function refreshAfter(updated: Order) {
+    queryClient.setQueryData([...ORDERS_KEY, 'detail', order.id], updated);
+    void queryClient.invalidateQueries({ queryKey: ORDERS_KEY });
+    void queryClient.invalidateQueries({ queryKey: ['my-items'] });
+  }
+
+  return (
+    <View className="gap-2 rounded-2xl border border-line p-4">
+      <Text className="text-base font-bold text-navy">Un problème ?</Text>
+      <View className="gap-2">
+        {isSeller ? <Button title="Annuler la vente" variant="secondary" size="sm" icon="close-circle-outline" onPress={() => setCancelOpen(true)} /> : null}
+        <Button title="Signaler un problème" variant="ghost" size="sm" icon="flag-outline" onPress={() => setDisputeOpen(true)} />
+      </View>
+
+      <ReasonSheet
+        visible={cancelOpen}
+        title="Annuler la vente ?"
+        message="L’acheteur sera remboursé intégralement et votre article sera de nouveau en vente. Cette action est définitive."
+        confirmLabel="Annuler la vente et rembourser"
+        destructive
+        requireReason={false}
+        onClose={() => setCancelOpen(false)}
+        onSubmit={async () => {
+          await refreshAfter(await ordersService.cancel(order.id));
+          setCancelOpen(false);
+          toast.show({ message: 'Vente annulée : l’acheteur est remboursé', icon: 'checkmark-circle', iconColor: '#22c55e' });
+        }}
+      />
+
+      <ReasonSheet
+        visible={disputeOpen}
+        title="Signaler un problème"
+        message="La remise sera suspendue et notre équipe examinera la commande. Décrivez ce qui s’est passé."
+        confirmLabel="Ouvrir un litige"
+        reasonLabel="Que s’est-il passé ?"
+        minLength={10}
+        onClose={() => setDisputeOpen(false)}
+        onSubmit={async (reason) => {
+          await refreshAfter(await ordersService.dispute(order.id, reason));
+          setDisputeOpen(false);
+          toast.show({ message: 'Litige ouvert : notre équipe examine la commande', icon: 'flag', iconColor: '#fbbf24' });
+        }}
+      />
     </View>
   );
 }
