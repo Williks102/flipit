@@ -23,6 +23,15 @@ class CloudinaryService
             && filled(config('services.cloudinary.api_secret'));
     }
 
+    /** Noms (jamais les valeurs) des variables de configuration absentes : pour les logs et le diagnostic. */
+    public function missingConfig(): array
+    {
+        return collect(['cloud_name' => 'CLOUDINARY_CLOUD_NAME', 'api_key' => 'CLOUDINARY_API_KEY', 'api_secret' => 'CLOUDINARY_API_SECRET'])
+            ->filter(fn ($env, $key) => blank(config("services.cloudinary.{$key}")))
+            ->values()
+            ->all();
+    }
+
     /** Dossier réservé à un vendeur, ex : flipit/items/<user_id>. */
     public function folderFor(string $userId): string
     {

@@ -16,6 +16,17 @@ return Application::configure(basePath: dirname(__DIR__))
         // API pure : pas de redirection vers une page de login, toujours un 401.
         $middleware->redirectGuestsTo(fn () => null);
 
+        // API pure : aucune session ni cookie. Les rares pages « web » (accueil JSON, page de retour de
+        // paiement) n'en ont pas besoin ; sans cela elles plantaient (500) quand la table `sessions`
+        // n'existe pas (SESSION_DRIVER=database par défaut).
+        $middleware->web(remove: [
+            \Illuminate\Cookie\Middleware\EncryptCookies::class,
+            \Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse::class,
+            \Illuminate\Session\Middleware\StartSession::class,
+            \Illuminate\View\Middleware\ShareErrorsFromSession::class,
+            \Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class,
+        ]);
+
         $middleware->alias([
             'paystack.signature' => \App\Http\Middleware\VerifyPaystackSignature::class,
         ]);

@@ -115,6 +115,15 @@ export function PhotoPicker({ photos, max, onAdd, onRemove, onRetry, onMakeCover
 
       {error ? <Text className="text-sm text-danger">{error}</Text> : null}
 
+      {/* La raison exacte de chaque échec : sans elle, impossible de comprendre pourquoi une photo n'est pas partie */}
+      {photos.map((photo, index) =>
+        photo.status === 'error' && photo.error ? (
+          <Text key={photo.id} className="text-sm text-danger" accessibilityRole="alert">
+            Photo {index + 1} : {photo.error}
+          </Text>
+        ) : null,
+      )}
+
       <ActionSheet
         visible={sheetOpen}
         title="Ajouter des photos"
