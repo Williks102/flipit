@@ -183,4 +183,37 @@ class ChatTest extends TestCase
         $this->assertSame('buyer', $asBuyer[0]['role']);
         $this->assertSame([], $this->actingAs(User::factory()->create())->getJson('/api/conversations')->json('data'));
     }
+
+    public function test_show_returns_the_conversation_summary_to_participants_only(): void
+    {
+        [$seller, $buyer, $item] = $this->setup2();
+        $outsider = User::factory()->create();
+        $id = $this->open($buyer, $item);
+
+        $this->actingAs($buyer)->getJson("/api/conversations/{$id}")
+            ->assertOk()
+            ->assertJsonPath('data.id', $id)
+            ->assertJsonPath('data.role', 'buyer')
+            ->assertJsonPath('data.item.id', $item->id)
+            ->assertJsonPath('data.other_user.id', $seller->id);
+
+        $this->actingAs($seller)->getJson("/api/conversations/{$id}")->assertOk()->assertJsonPath('data.role', 'seller');
+        $this->actingAs($outsider)->getJson("/api/conversations/{$id}")->assertForbidden();
+    }
+
+    public function test_first_load_returns_the_latest_messages_in_chronological_order(): void
+    {
+        [, $buyer, $item] = $this->setup2();
+        $id = $this->open($buyer, $item);
+
+        foreach (range(1, 8) as $n) {
+            $this->travel(1)->seconds();
+            $this->actingAs($buyer)->postJson("/api/conversations/{$id}/messages", ['content' => "m{$n}"]);
+        }
+
+        $latest = $this->actingAs($buyer)->getJson("/api/conversations/{$id}/messages?limit=3")->json('data');
+
+        // les 3 derniers, du plus ancien au plus récent
+        $this->assertSame(['m6', 'm7', 'm8'], collect($latest)->pluck('content')->all());
+    }
 }

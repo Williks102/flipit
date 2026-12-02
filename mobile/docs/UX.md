@@ -22,20 +22,28 @@ Racine (pile)
     │   ├── Explore           point d'entrée thématique → ouvre le deck filtré
     │   ├── Swipe             deck (tous les articles, ou filtré par catégorie / collection)
     │   ├── Favoris           articles likés (grille)
+    │   ├── Messages          conversations (acheteur ou vendeur)
     │   └── Profil            identité, portefeuille, accès à Mes articles
-    ├── item/[id]             fiche article (depuis le deck, les favoris, Mes articles)
+    ├── item/[id]             fiche article : Discuter / Faire une offre
+    ├── chat/[id]             conversation : messages, offres, réponse du vendeur
     └── my-items              Mes articles et leur statut
 ```
 
-Parcours principal : **Explore → (catégorie) → Swipe → like → toast « Ajouté à vos favoris » → Favoris → fiche → (achat)**.
+Parcours principal : **Explore → (catégorie) → Swipe → like → toast « Ajouté à vos favoris » → Favoris → fiche → Discuter / Faire une offre → chat → (achat)**.
+
+### Après avoir choisi un article
+
+1. **Fiche article** : en bas, deux actions pour l'acheteur : **Discuter** (ouvre ou retrouve la conversation) et **Faire une offre** (fenêtre avec 3 montants suggérés à 90 / 80 / 70 % du prix, ou un montant libre). Sur son propre article : « C'est votre article » ; sur un article réservé ou vendu : « N'est plus disponible ».
+2. **Chat** : l'acheteur envoie un message ou une offre ; le vendeur voit « Offre reçue » avec **Accepter** / **Refuser**. L'écran s'actualise tout seul toutes les 4 secondes (pas de temps réel côté serveur). Le serveur ajoute un message système (« Offre acceptée. »).
+3. **Règles** : une seule offre en attente à la fois, strictement inférieure au prix, uniquement par l'acheteur et tant que l'article est disponible. Une offre acceptée devient le prix de la commande au moment de l'achat.
+4. **Achat** (à venir) : bouton « Acheter » (au prix affiché, ou au prix négocié) → paiement Paystack → séquestre → remise en main propre → le vendeur saisit le PIN de l'acheteur.
 
 ### À venir (ordre prévu)
 
 | Écran | Emplacement prévu | Dépend de |
 |---|---|---|
 | Publier un article | Bouton « Vendre » dans Mes articles et dans Explore | Upload Cloudinary |
-| Messages + chat + offres | Nouvel onglet « Messages » (5ᵉ onglet), écran `chat/[id]` | API conversations (prête) |
-| Achat, paiement, suivi de commande, saisie du PIN | Bouton « Acheter » sur la fiche article, écran `orders/[id]` | API commandes (prête), WebView Paystack |
+| Achat, paiement, suivi de commande, saisie du PIN | Bouton « Acheter » sur la fiche article et dans le chat après une offre acceptée, écran `orders/[id]` | API commandes (prête), WebView Paystack |
 | Super like → « Acheter maintenant / Faire une offre » | Fenêtre modale depuis le deck | Achat et chat |
 
 ## 3. Identité visuelle

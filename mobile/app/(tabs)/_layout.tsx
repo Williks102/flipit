@@ -24,6 +24,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="explore" options={{ title: 'Explore', tabBarIcon: tabIcon('compass', 'compass-outline') }} />
       <Tabs.Screen name="feed" options={{ title: 'Swipe', tabBarIcon: tabIcon('layers', 'layers-outline') }} />
       <Tabs.Screen name="favorites" options={{ title: 'Favoris', tabBarIcon: tabIcon('heart', 'heart-outline') }} />
+      <Tabs.Screen name="messages" options={{ title: 'Messages', tabBarIcon: tabIcon('chatbubbles', 'chatbubbles-outline') }} />
       <Tabs.Screen name="profile" options={{ title: 'Profil', tabBarIcon: tabIcon('person', 'person-outline') }} />
     </Tabs>
   );

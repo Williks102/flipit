@@ -1,0 +1,176 @@
+import { Ionicons } from '@expo/vector-icons';
+import { useQueryClient } from '@tanstack/react-query';
+import { Image } from 'expo-image';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { FlatList, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from 'react-native';
+
+import { MessageBubble } from '@/components/chat/MessageBubble';
+import { OfferSheet } from '@/components/chat/OfferSheet';
+import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
+import { ErrorState } from '@/components/ui/ErrorState';
+import { LoadingView } from '@/components/ui/LoadingView';
+import { useAuth } from '@/hooks/useAuth';
+import { useChatMessages } from '@/hooks/useChatMessages';
+import { CONVERSATIONS_KEY, useConversation } from '@/hooks/useConversations';
+import { useToast } from '@/hooks/useToast';
+import { formatPrice } from '@/lib/format';
+import { colors } from '@/lib/theme';
+import { ApiError } from '@/services/api';
+
+const ITEM_STATUS = {
+  available: { label: 'Disponible', tone: 'success' },
+  reserved: { label: 'Réservé', tone: 'warning' },
+  sold: { label: 'Vendu', tone: 'neutral' },
+} as const;
+
+export default function ChatScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { user } = useAuth();
+  const toast = useToast();
+  const queryClient = useQueryClient();
+
+  const conversationQuery = useConversation(id);
+  const conversation = conversationQuery.data;
+
+  // Chaque nouveau message met à jour la liste des conversations et l'état de l'article
+  const chat = useChatMessages(id, () => {
+    void queryClient.invalidateQueries({ queryKey: CONVERSATIONS_KEY });
+    void queryClient.invalidateQueries({ queryKey: ['conversation', id] });
+  });
+
+  const [text, setText] = useState('');
+  const [sending, setSending] = useState(false);
+  const [offerOpen, setOfferOpen] = useState(false);
+
+  if (conversationQuery.isLoading) return <LoadingView />;
+  if (conversationQuery.isError || !conversation) {
+    return (
+      <View className="flex-1 bg-white">
+        <Stack.Screen options={{ title: '' }} />
+        <ErrorState message={conversationQuery.error?.message ?? 'Conversation introuvable.'} onRetry={() => void conversationQuery.refetch()} />
+      </View>
+    );
+  }
+
+  const { item, other_user: other, role } = conversation;
+  const isBuyer = role === 'buyer';
+  const hasPendingOffer = chat.messages.some((m) => m.type === 'offer' && m.offer_status === 'pending');
+  const canMakeOffer = isBuyer && item.status === 'available' && !hasPendingOffer;
+  const status = ITEM_STATUS[item.status];
+
+  async function sendText() {
+    const content = text.trim();
+    if (!content || sending) return;
+    setSending(true);
+    try {
+      await chat.send({ content });
+      setText('');
+    } catch (error) {
+      toast.show({ message: error instanceof ApiError ? error.message : 'Message non envoyé. Réessayez.', icon: 'alert-circle', iconColor: '#f87171' });
+    } finally {
+      setSending(false);
+    }
+  }
+
+  async function answer(messageId: string, decision: 'accepted' | 'rejected') {
+    try {
+      await chat.respondToOffer(messageId, decision);
+    } catch (error) {
+      toast.show({ message: error instanceof ApiError ? error.message : 'Réponse non envoyée. Réessayez.', icon: 'alert-circle', iconColor: '#f87171' });
+    }
+  }
+
+  return (
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={90} className="flex-1 bg-white">
+      <Stack.Screen options={{ title: other.full_name }} />
+
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Voir l’article ${item.title}`}
+        onPress={() => router.push({ pathname: '/item/[id]', params: { id: item.id } })}
+        className="flex-row items-center gap-3 border-b border-line bg-white px-4 py-3 active:bg-surface">
+        {item.thumb_url ? <Image source={{ uri: item.thumb_url }} contentFit="cover" style={{ width: 44, height: 55, borderRadius: 8 }} /> : null}
+        <View className="flex-1 gap-1">
+          <Text className="text-base font-semibold text-ink" numberOfLines={1}>
+            {item.title}
+          </Text>
+          <View className="flex-row items-center gap-2">
+            <Text className="text-base font-extrabold text-brand">{formatPrice(item.price, item.currency)}</Text>
+            <Badge text={status.label} tone={status.tone} />
+          </View>
+        </View>
+        <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+      </Pressable>
+
+      {chat.status === 'loading' ? (
+        <LoadingView />
+      ) : chat.status === 'error' ? (
+        <ErrorState message={chat.errorMessage ?? 'Impossible de charger la conversation.'} onRetry={() => void chat.retry()} />
+      ) : (
+        <FlatList
+          // liste inversée : le message le plus récent est en bas et la position de lecture est conservée
+          inverted
+          data={[...chat.messages].reverse()}
+          keyExtractor={(message) => message.id}
+          contentContainerClassName="py-3"
+          renderItem={({ item: message }) => (
+            <MessageBubble message={message} mine={message.sender_id === user?.id} canRespondToOffer={!isBuyer} onRespond={answer} />
+          )}
+          ListFooterComponent={
+            chat.messages.length === 0 ? (
+              <Text className="px-8 py-10 text-center text-sm text-muted">
+                {isBuyer
+                  ? `Dites bonjour à ${other.full_name} ou proposez un prix.`
+                  : `${other.full_name} souhaite acheter votre article. Répondez-lui ici.`}
+              </Text>
+            ) : undefined
+          }
+        />
+      )}
+
+      {canMakeOffer ? (
+        <View className="flex-row px-4 pb-2">
+          <View className="w-48">
+            <Button title="Faire une offre" icon="pricetag-outline" size="sm" variant="secondary" onPress={() => setOfferOpen(true)} />
+          </View>
+        </View>
+      ) : null}
+
+      <View className="flex-row items-end gap-2 border-t border-line bg-white px-3 py-2">
+        <TextInput
+          accessibilityLabel="Votre message"
+          value={text}
+          onChangeText={setText}
+          placeholder="Écrivez un message…"
+          placeholderTextColor={colors.muted}
+          multiline
+          maxLength={2000}
+          className="max-h-28 min-h-11 flex-1 rounded-2xl border border-line bg-surface px-4 py-2.5 text-base text-ink"
+        />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Envoyer"
+          accessibilityState={{ disabled: !text.trim() || sending }}
+          disabled={!text.trim() || sending}
+          onPress={sendText}
+          className={`h-11 w-11 items-center justify-center rounded-full bg-brand active:bg-brand-dark ${!text.trim() || sending ? 'opacity-40' : ''}`}>
+          <Ionicons name="send" size={20} color={colors.white} />
+        </Pressable>
+      </View>
+
+      <OfferSheet
+        visible={offerOpen}
+        itemTitle={item.title}
+        price={item.price}
+        currency={item.currency}
+        onClose={() => setOfferOpen(false)}
+        onSubmit={async (amount) => {
+          await chat.send({ type: 'offer', offer_amount: amount });
+          setOfferOpen(false);
+        }}
+      />
+    </KeyboardAvoidingView>
+  );
+}

@@ -11,6 +11,8 @@ interface ButtonProps {
   icon?: keyof typeof Ionicons.glyphMap;
   loading?: boolean;
   disabled?: boolean;
+  /** Libellé lu par les lecteurs d'écran quand le texte visible est trop court (« Accepter » → « Accepter l'offre »). */
+  accessibilityLabelOverride?: string;
 }
 
 const containerStyles = {
@@ -29,12 +31,13 @@ const textStyles = {
 
 const iconColors = { primary: colors.white, secondary: colors.navy, ghost: colors.brand, danger: colors.danger } as const;
 
-export function Button({ title, onPress, variant = 'primary', size = 'md', icon, loading = false, disabled = false }: ButtonProps) {
+export function Button({ title, onPress, variant = 'primary', size = 'md', icon, loading = false, disabled = false, accessibilityLabelOverride }: ButtonProps) {
   const inactive = disabled || loading;
 
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabelOverride ?? title}
       accessibilityState={{ disabled: inactive, busy: loading }}
       disabled={inactive}
       onPress={onPress}

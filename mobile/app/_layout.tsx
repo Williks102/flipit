@@ -35,6 +35,10 @@ function RootNavigator() {
           options={{ headerShown: true, title: '', headerBackTitle: 'Retour', headerTintColor: colors.navy }}
         />
         <Stack.Screen
+          name="chat/[id]"
+          options={{ headerShown: true, title: '', headerBackTitle: 'Retour', headerTintColor: colors.navy }}
+        />
+        <Stack.Screen
           name="my-items"
           options={{ headerShown: true, title: 'Mes articles', headerBackTitle: 'Retour', headerTintColor: colors.navy }}
         />

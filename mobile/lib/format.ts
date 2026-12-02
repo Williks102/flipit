@@ -12,3 +12,28 @@ export const CONDITION_LABELS = {
   good: 'Bon état',
   fair: 'État correct',
 } as const;
+
+/** Heure pour les messages du jour, « 28/11 » pour les plus anciens. */
+export function formatMessageTime(iso: string, now: Date = new Date()): string {
+  const date = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const sameDay = date.toDateString() === now.toDateString();
+  return sameDay ? `${pad(date.getHours())}:${pad(date.getMinutes())}` : `${pad(date.getDate())}/${pad(date.getMonth() + 1)}`;
+}
+
+/** Aperçu d'un message dans la liste des conversations. */
+export function messagePreview(message: { type: string; content: string | null; offer_amount: string | null; sender_id: string } | null, viewerId: string): string {
+  if (!message) return 'Nouvelle conversation';
+  const mine = message.sender_id === viewerId && message.type !== 'system';
+  const body =
+    message.type === 'offer' ? `Offre : ${formatPrice(message.offer_amount ?? 0)}` : (message.content ?? '');
+  return mine ? `Vous : ${body}` : body;
+}
+
+/** Offres suggérées : 90 %, 80 % et 70 % du prix, arrondies à la centaine (FCFA). */
+export function suggestedOffers(price: string | number): number[] {
+  const base = Number(price);
+  return [0.9, 0.8, 0.7]
+    .map((ratio) => Math.max(1, Math.round((base * ratio) / 100) * 100))
+    .filter((amount, index, all) => amount < base && all.indexOf(amount) === index);
+}

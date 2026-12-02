@@ -1,21 +1,34 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { FlatList, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 
+import { OfferSheet } from '@/components/chat/OfferSheet';
 import { Avatar } from '@/components/ui/Avatar';
+import { Button } from '@/components/ui/Button';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { LoadingView } from '@/components/ui/LoadingView';
+import { useAuth } from '@/hooks/useAuth';
+import { CONVERSATIONS_KEY } from '@/hooks/useConversations';
 import { useItem } from '@/hooks/useItem';
+import { useToast } from '@/hooks/useToast';
 import { CONDITION_LABELS, formatPrice } from '@/lib/format';
 import { colors } from '@/lib/theme';
+import { ApiError } from '@/services/api';
+import { chatService } from '@/services/chat';
 
 export default function ItemScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data: item, isLoading, isError, error, refetch } = useItem(id);
   const { width } = useWindowDimensions();
   const [page, setPage] = useState(0);
+  const { user } = useAuth();
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const [offerOpen, setOfferOpen] = useState(false);
+  const [opening, setOpening] = useState(false);
 
   if (isLoading) {
     return (
@@ -43,8 +56,31 @@ export default function ItemScreen() {
     ['Lieu', [item.commune, item.city].filter(Boolean).join(', ')],
   ];
 
+  const isOwnItem = item.seller?.id === user?.id;
+
+  /** Ouvre (ou retrouve) la conversation avec le vendeur et y envoie éventuellement un premier message. */
+  async function contactSeller(afterOpen?: (conversationId: string) => Promise<void>) {
+    const conversation = await chatService.open(item!.id);
+    queryClient.setQueryData(['conversation', conversation.id], conversation);
+    if (afterOpen) await afterOpen(conversation.id);
+    void queryClient.invalidateQueries({ queryKey: CONVERSATIONS_KEY });
+    router.push({ pathname: '/chat/[id]', params: { id: conversation.id } });
+  }
+
+  async function openChat() {
+    setOpening(true);
+    try {
+      await contactSeller();
+    } catch (error) {
+      toast.show({ message: error instanceof ApiError ? error.message : 'Impossible d’ouvrir la conversation.', icon: 'alert-circle', iconColor: '#f87171' });
+    } finally {
+      setOpening(false);
+    }
+  }
+
   return (
-    <ScrollView className="flex-1 bg-white" contentContainerClassName="pb-10">
+    <View className="flex-1 bg-white">
+    <ScrollView className="flex-1 bg-white" contentContainerClassName="pb-6">
       <Stack.Screen options={{ title: item.title }} />
 
       <View>
@@ -110,5 +146,37 @@ export default function ItemScreen() {
         ) : null}
       </View>
     </ScrollView>
+
+    <View className="gap-2 border-t border-line bg-white px-4 py-3">
+      {isOwnItem ? (
+        <Text className="text-center text-sm text-muted">C’est votre article.</Text>
+      ) : item.status !== 'available' ? (
+        <Text className="text-center text-sm text-muted">Cet article n’est plus disponible.</Text>
+      ) : (
+        <View className="flex-row gap-3">
+          <View className="flex-1">
+            <Button title="Discuter" icon="chatbubble-ellipses-outline" variant="secondary" onPress={openChat} loading={opening} />
+          </View>
+          <View className="flex-1">
+            <Button title="Faire une offre" icon="pricetag-outline" onPress={() => setOfferOpen(true)} disabled={opening} />
+          </View>
+        </View>
+      )}
+    </View>
+
+    <OfferSheet
+      visible={offerOpen}
+      itemTitle={item.title}
+      price={item.price}
+      currency={item.currency}
+      onClose={() => setOfferOpen(false)}
+      onSubmit={async (amount) => {
+        await contactSeller((conversationId) =>
+          chatService.send(conversationId, { type: 'offer', offer_amount: amount }).then(() => undefined),
+        );
+        setOfferOpen(false);
+      }}
+    />
+    </View>
   );
 }
