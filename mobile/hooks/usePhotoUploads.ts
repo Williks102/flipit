@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 
+import type { ItemImage } from '@/lib/types';
 import { prepareImage, uploadPhoto } from '@/services/upload';
 
 export interface PhotoEntry {
@@ -26,9 +27,13 @@ const MAX_PARALLEL = 2;
  * Gère les photos d'un article : chaque photo est réduite puis envoyée à Cloudinary dès qu'elle est
  * choisie (pendant que le vendeur remplit le formulaire), avec un nouvel essai possible en cas d'échec.
  */
-export function usePhotoUploads(max: number) {
-  const [photos, setPhotos] = useState<PhotoEntry[]>([]);
-  const photosRef = useRef<PhotoEntry[]>([]);
+export function usePhotoUploads(max: number, initial: ItemImage[] = []) {
+  // Photos déjà en ligne (modification d'un article) : déjà envoyées, elles n'ont rien à renvoyer
+  const [initialEntries] = useState<PhotoEntry[]>(() =>
+    initial.map((image) => ({ id: image.public_id, uri: image.thumb_url, width: 0, height: 0, status: 'done' as const, publicId: image.public_id })),
+  );
+  const [photos, setPhotos] = useState<PhotoEntry[]>(initialEntries);
+  const photosRef = useRef<PhotoEntry[]>(initialEntries);
   const removed = useRef(new Set<string>());
   const active = useRef(0);
   const waiting = useRef<(() => void)[]>([]);

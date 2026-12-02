@@ -403,4 +403,36 @@ class AdminTest extends TestCase
         $this->assertSame('order.refund', $log[0]['action']);
         $this->assertSame($admin->full_name, $log[0]['admin']);
     }
+
+    public function test_admin_creates_edits_and_reads_items(): void
+    {
+        $admin = $this->admin();
+        $category = Category::factory()->create();
+        $payload = [
+            'category_id' => $category->id, 'title' => 'Sneakers officielles', 'price' => 15000, 'condition' => 'new_with_tags',
+            'city' => 'Abidjan', 'tags' => ['Nike', 'nike', ' sneakers '], 'images' => [['public_id' => "flipit/items/{$admin->id}/p1"]],
+        ];
+
+        $this->actingAs(User::factory()->create())->postJson('/api/admin/items', $payload)->assertForbidden();
+
+        $id = $this->actingAs($admin)->postJson('/api/admin/items', $payload)->assertCreated()
+            ->assertJsonPath('data.seller.id', $admin->id)->assertJsonPath('data.tags', ['nike', 'sneakers'])->json('data.id');
+        $this->assertDatabaseHas('admin_audit_logs', ['action' => 'item.create', 'target_id' => $id]);
+
+        // Un article d'un autre vendeur, même réservé : l'administrateur peut le corriger
+        $theirs = Item::factory()->create(['status' => 'reserved', 'price' => 8000, 'images' => [['public_id' => 'flipit/items/other/keep', 'thumb_url' => 't', 'full_url' => 'f']]]);
+        $this->actingAs($admin)->getJson("/api/admin/items/{$theirs->id}")->assertOk()->assertJsonPath('data.id', $theirs->id);
+
+        $this->actingAs($admin)->patchJson("/api/admin/items/{$theirs->id}", [
+            'title' => 'Titre corrigé', 'price' => 9000,
+            // photo existante conservée + nouvelle photo de l'administrateur
+            'images' => [['public_id' => 'flipit/items/other/keep'], ['public_id' => "flipit/items/{$admin->id}/new1"]],
+        ])->assertOk()->assertJsonPath('data.title', 'Titre corrigé')->assertJsonCount(2, 'data.images')->assertJsonPath('data.status', 'reserved');
+        $this->assertDatabaseHas('admin_audit_logs', ['action' => 'item.update', 'target_id' => $theirs->id]);
+
+        // Une photo qui n'est ni déjà sur l'article ni dans le dossier de l'administrateur est refusée
+        $this->actingAs($admin)->patchJson("/api/admin/items/{$theirs->id}", ['images' => [['public_id' => 'flipit/items/intrus/x']]])
+            ->assertUnprocessable()->assertJsonValidationErrors(['images.0.public_id']);
+        $this->actingAs($admin)->patchJson("/api/admin/items/{$theirs->id}", ['price' => 0])->assertUnprocessable()->assertJsonValidationErrors(['price']);
+    }
 }

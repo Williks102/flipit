@@ -35,7 +35,7 @@ export function SearchBox({ value, onChangeText, placeholder }: { value: string;
 /** Filtres horizontaux (un seul actif). */
 export function FilterBar<T extends string>({ options, value, onChange }: { options: { value: T; label: string }[]; value: T; onChange: (value: T) => void }) {
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2 px-4 py-3">
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerClassName="items-center gap-2 px-4 py-3">
       {options.map((option) => {
         const selected = option.value === value;
         return (
@@ -62,18 +62,18 @@ export function StatCard({ label, value, tone = 'default', onPress }: { label: s
   }[tone];
 
   const content = (
-    <View className={`min-h-20 flex-1 justify-between rounded-2xl border p-3 ${palette}`}>
+    <View className={`min-h-24 justify-between gap-2 rounded-2xl border p-3 ${palette}`}>
       <Text className={`text-xs ${tone === 'money' ? 'text-white/70' : 'text-muted'}`}>{label}</Text>
       <Text className={`text-2xl font-extrabold ${tone === 'money' ? 'text-white' : tone === 'alert' ? 'text-amber-800' : 'text-navy'}`}>{value}</Text>
     </View>
   );
 
   return onPress ? (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${label} : ${value}`} onPress={onPress} className="min-w-[46%] flex-1 active:opacity-80">
+    <Pressable accessibilityRole="button" accessibilityLabel={`${label} : ${value}`} onPress={onPress} style={{ flexGrow: 1, flexBasis: '46%' }} className="active:opacity-80">
       {content}
     </Pressable>
   ) : (
-    <View className="min-w-[46%] flex-1">{content}</View>
+    <View style={{ flexGrow: 1, flexBasis: '46%' }}>{content}</View>
   );
 }
 

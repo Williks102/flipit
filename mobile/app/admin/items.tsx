@@ -1,8 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
-import { Stack } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { router, Stack } from 'expo-router';
 import { useState } from 'react';
-import { FlatList, RefreshControl, Text, View } from 'react-native';
+import { FlatList, Pressable, RefreshControl, Text, View } from 'react-native';
 
 import { FilterBar, LoadMore, SearchBox, useDebounced } from '@/components/admin/AdminBits';
 import { Badge } from '@/components/ui/Badge';
@@ -38,7 +39,16 @@ export default function AdminItemsScreen() {
 
   return (
     <View className="flex-1 bg-white">
-      <Stack.Screen options={{ title: 'Articles' }} />
+      <Stack.Screen
+        options={{
+          title: 'Articles',
+          headerRight: () => (
+            <Pressable accessibilityRole="button" accessibilityLabel="Nouvel article" hitSlop={8} onPress={() => router.push('/admin/item-form')}>
+              <Ionicons name="add-circle" size={28} color={colors.brand} />
+            </Pressable>
+          ),
+        }}
+      />
       <View className="pt-3">
         <SearchBox value={search} onChangeText={setSearch} placeholder="Titre ou marque" />
       </View>
@@ -57,7 +67,12 @@ export default function AdminItemsScreen() {
           contentContainerClassName="gap-3 px-4 pb-6"
           refreshControl={<RefreshControl refreshing={list.isRefetching} onRefresh={() => void list.refetch()} tintColor={colors.brand} />}
           renderItem={({ item }) => (
-            <View className="flex-row items-center gap-3 rounded-2xl border border-line p-3">
+            <View className="gap-3 rounded-2xl border border-line p-3">
+             <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Ouvrir ${item.title}`}
+              onPress={() => router.push({ pathname: '/admin/item-form', params: { id: item.id } })}
+              className="flex-row items-center gap-3 active:opacity-80">
               {item.thumb_url ? <Image source={{ uri: item.thumb_url }} contentFit="cover" style={{ width: 56, height: 70, borderRadius: 10 }} /> : null}
               <View className="flex-1 gap-1">
                 <Text className="text-base font-semibold text-ink" numberOfLines={1}>
@@ -71,9 +86,16 @@ export default function AdminItemsScreen() {
                   <Badge text={STATUS[item.status].label} tone={STATUS[item.status].tone} />
                 </View>
               </View>
-              <View className="w-24">
-                <Button title="Retirer" size="sm" variant="danger" accessibilityLabelOverride={`Retirer ${item.title}`} onPress={() => setTarget(item)} />
+              <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+             </Pressable>
+             <View className="flex-row gap-2">
+              <View className="flex-1">
+                <Button title="Modifier" size="sm" variant="secondary" icon="create-outline" accessibilityLabelOverride={`Modifier ${item.title}`} onPress={() => router.push({ pathname: '/admin/item-form', params: { id: item.id } })} />
               </View>
+              <View className="flex-1">
+                <Button title="Retirer" size="sm" variant="danger" icon="trash-outline" accessibilityLabelOverride={`Retirer ${item.title}`} onPress={() => setTarget(item)} />
+              </View>
+             </View>
             </View>
           )}
           ListFooterComponent={<LoadMore visible={!!list.hasNextPage} loading={list.isFetchingNextPage} onPress={() => void list.fetchNextPage()} />}
