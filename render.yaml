@@ -28,6 +28,10 @@ services:
         sync: false
       - key: PAYSTACK_CALLBACK_URL
         sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false # 12 caractères minimum
       - key: SEED_DEMO_DATA
         value: "false" # "true" crée des articles et collections de démonstration au démarrage
       - key: SESSION_DRIVER

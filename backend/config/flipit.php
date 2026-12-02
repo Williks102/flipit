@@ -25,4 +25,18 @@ return [
     | Une offre acceptée n'est valable que ce nombre d'heures après l'acceptation.
     */
     'offer_validity_hours' => (int) env('OFFER_VALIDITY_HOURS', 24),
+
+    /*
+    | Compte administrateur créé par AdminSeeder au démarrage. Le mot de passe vient UNIQUEMENT de
+    | l'environnement (jamais du code) ; sans ADMIN_EMAIL et ADMIN_PASSWORD, aucun administrateur n'est créé.
+    */
+    'admin' => [
+        'email' => env('ADMIN_EMAIL'),
+        'password' => env('ADMIN_PASSWORD'),
+        'name' => env('ADMIN_NAME', "Administrateur Flip'it"),
+        'phone' => env('ADMIN_PHONE', '+2250000000000'),
+    ],
+
+    /* Une commande payée non remise depuis ce nombre de jours est signalée à l'administrateur. */
+    'stuck_order_days' => (int) env('STUCK_ORDER_DAYS', 3),
 ];

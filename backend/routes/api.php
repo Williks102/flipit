@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ConversationController;
 use App\Http\Controllers\ExploreController;
@@ -23,7 +24,7 @@ Route::prefix('auth')->group(function () {
     });
 });
 
-Route::middleware('auth:sanctum')->group(function () {
+Route::middleware(['auth:sanctum', 'not.blocked'])->group(function () {
     Route::get('explore', [ExploreController::class, 'index']);
     Route::get('feed', [FeedController::class, 'index']);
 
@@ -62,3 +63,32 @@ Route::middleware('auth:sanctum')->group(function () {
 Route::post('webhooks/paystack', [WebhookController::class, 'paystack'])->middleware('paystack.signature');
 
 Route::middleware('auth:sanctum')->get('/user', fn (\Illuminate\Http\Request $request) => $request->user());
+
+// Administration : réservée aux comptes is_admin (voir AdminSeeder), journalisée
+Route::middleware(['auth:sanctum', 'not.blocked', 'admin'])->prefix('admin')->group(function () {
+    Route::get('stats', [Admin\DashboardController::class, 'stats']);
+
+    Route::get('orders', [Admin\OrderAdminController::class, 'index']);
+    Route::get('orders/{order}', [Admin\OrderAdminController::class, 'show'])->whereUuid('order');
+    Route::post('orders/{order}/refund', [Admin\OrderAdminController::class, 'refund'])->whereUuid('order');
+    Route::post('orders/{order}/release', [Admin\OrderAdminController::class, 'release'])->whereUuid('order');
+    Route::post('orders/{order}/unlock-pin', [Admin\OrderAdminController::class, 'unlockPin'])->whereUuid('order');
+
+    Route::get('users', [Admin\UserAdminController::class, 'index']);
+    Route::post('users/{user}/block', [Admin\UserAdminController::class, 'block'])->whereUuid('user');
+    Route::post('users/{user}/unblock', [Admin\UserAdminController::class, 'unblock'])->whereUuid('user');
+
+    Route::get('items', [Admin\ItemAdminController::class, 'index']);
+    Route::delete('items/{item}', [Admin\ItemAdminController::class, 'destroy'])->whereUuid('item');
+
+    Route::get('collections', [Admin\CollectionAdminController::class, 'index']);
+    Route::post('collections', [Admin\CollectionAdminController::class, 'store']);
+    Route::patch('collections/{collection}', [Admin\CollectionAdminController::class, 'update'])->whereNumber('collection');
+    Route::delete('collections/{collection}', [Admin\CollectionAdminController::class, 'destroy'])->whereNumber('collection');
+
+    Route::get('categories', [Admin\CategoryAdminController::class, 'index']);
+    Route::post('categories', [Admin\CategoryAdminController::class, 'store']);
+    Route::patch('categories/{category}', [Admin\CategoryAdminController::class, 'update'])->whereNumber('category');
+
+    Route::get('audit', [Admin\AuditController::class, 'index']);
+});

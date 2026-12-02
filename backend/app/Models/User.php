@@ -24,7 +24,18 @@ class User extends Authenticatable
         'commune',
     ];
 
+    // is_admin et blocked_at ne sont volontairement PAS dans $fillable : ni l'inscription ni le profil ne peuvent les modifier
     protected $hidden = ['password_hash'];
+
+    public function items(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(Item::class, 'seller_id');
+    }
+
+    public function isBlocked(): bool
+    {
+        return $this->blocked_at !== null;
+    }
 
     public function getAuthPassword(): string
     {
@@ -37,6 +48,8 @@ class User extends Authenticatable
             'password_hash' => 'hashed',
             'rating' => 'decimal:1',
             'wallet_balance' => 'decimal:2',
+            'is_admin' => 'boolean',
+            'blocked_at' => 'datetime',
         ];
     }
 }
