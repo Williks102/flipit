@@ -17,6 +17,13 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
+        name="feed"
+        options={{
+          title: 'Swipe',
+          tabBarIcon: ({ color, size }) => <Ionicons name="layers-outline" color={color as string} size={size} />,
+        }}
+      />
+      <Tabs.Screen
         name="profile"
         options={{
           title: 'Profil',

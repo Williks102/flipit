@@ -79,3 +79,14 @@ export interface Item {
   is_similar: boolean;
   seller?: SellerSummary;
 }
+
+export interface FeedResponse {
+  data: Item[];
+  /** true quand moins de 5 articles correspondent aux filtres (le lot est complété par des articles similaires). */
+  is_exhausted: boolean;
+}
+
+export interface FeedFilters {
+  collection_slug?: string;
+  category_slug?: string;
+}

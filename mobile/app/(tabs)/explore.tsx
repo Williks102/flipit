@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { ActivityIndicator, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -33,7 +34,11 @@ export default function ExploreScreen() {
             <Text className="px-4 text-lg font-bold text-ink">À la une</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-3 px-4">
               {data.featured_collections.map((collection) => (
-                <CollectionBanner key={collection.id} collection={collection} />
+                <CollectionBanner
+                  key={collection.id}
+                  collection={collection}
+                  onPress={() => router.navigate({ pathname: '/feed', params: { collection_slug: collection.slug, title: collection.title } })}
+                />
               ))}
             </ScrollView>
           </View>
@@ -42,7 +47,10 @@ export default function ExploreScreen() {
         <View className="gap-3 px-4">
           <Text className="text-lg font-bold text-ink">Catégories</Text>
           {data.categories.length > 0 ? (
-            <CategoryGrid categories={data.categories} />
+            <CategoryGrid
+              categories={data.categories}
+              onPress={(category) => router.navigate({ pathname: '/feed', params: { category_slug: category.slug, title: category.name } })}
+            />
           ) : (
             <Text className="text-muted">Aucune catégorie pour le moment.</Text>
           )}

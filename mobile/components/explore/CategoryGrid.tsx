@@ -1,15 +1,17 @@
 import { Image } from 'expo-image';
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import type { Category } from '@/lib/types';
 
-export function CategoryGrid({ categories }: { categories: Category[] }) {
+export function CategoryGrid({ categories, onPress }: { categories: Category[]; onPress: (category: Category) => void }) {
   return (
     <View className="flex-row flex-wrap gap-3">
       {categories.map((category) => (
-        <View
+        <Pressable
           key={category.id}
-          className="h-28 w-[48%] overflow-hidden rounded-2xl bg-brand/10"
+          accessibilityRole="button"
+          onPress={() => onPress(category)}
+          className="h-28 w-[48%] overflow-hidden rounded-2xl bg-brand/10 active:opacity-80"
           accessibilityLabel={`${category.name}, ${category.available_count} articles`}>
           {category.cover_image_url ? (
             <Image source={{ uri: category.cover_image_url }} contentFit="cover" style={{ position: 'absolute', inset: 0 }} />
@@ -22,7 +24,7 @@ export function CategoryGrid({ categories }: { categories: Category[] }) {
               {category.available_count} {category.available_count > 1 ? 'articles' : 'article'}
             </Text>
           </View>
-        </View>
+        </Pressable>
       ))}
     </View>
   );

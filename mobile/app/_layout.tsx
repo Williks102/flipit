@@ -34,6 +34,10 @@ function RootNavigator() {
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Protected guard={status === 'signedIn'}>
         <Stack.Screen name="(tabs)" />
+        <Stack.Screen
+          name="item/[id]"
+          options={{ headerShown: true, title: '', headerBackTitle: 'Retour', headerTintColor: '#111827' }}
+        />
       </Stack.Protected>
       <Stack.Protected guard={status === 'signedOut'}>
         <Stack.Screen name="(auth)" />
