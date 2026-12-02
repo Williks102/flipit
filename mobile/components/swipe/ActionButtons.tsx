@@ -14,11 +14,11 @@ interface ActionButtonsProps {
 
 export function ActionButtons({ onRewind, onPass, onSuperLike, onLike, canRewind, disabled = false }: ActionButtonsProps) {
   return (
-    <View className="flex-row items-center justify-center gap-5 py-4">
+    <View pointerEvents="box-none" className="absolute bottom-5 left-0 right-0 flex-row items-center justify-center gap-4">
       <RoundButton
         label="Annuler le dernier swipe"
         icon="arrow-undo"
-        color={colors.warning}
+        color={colors.star}
         size="small"
         onPress={onRewind}
         disabled={!canRewind}
@@ -45,7 +45,7 @@ function RoundButton({
   onPress: () => void;
   disabled?: boolean;
 }) {
-  const dimension = size === 'large' ? 64 : 48;
+  const dimension = size === 'large' ? 68 : 52;
 
   return (
     <Pressable
@@ -54,9 +54,9 @@ function RoundButton({
       accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
       onPress={onPress}
-      className={`items-center justify-center rounded-full border border-line bg-white shadow-sm active:bg-surface ${disabled ? 'opacity-40' : ''}`}
+      className={`items-center justify-center rounded-full border border-white/20 bg-black/55 active:bg-black/75 ${disabled ? 'opacity-40' : ''}`}
       style={{ width: dimension, height: dimension }}>
-      <Ionicons name={icon} size={size === 'large' ? 30 : 22} color={color} />
+      <Ionicons name={icon} size={size === 'large' ? 34 : 24} color={color} />
     </Pressable>
   );
 }

@@ -10,8 +10,8 @@ use RuntimeException;
  */
 class CloudinaryService
 {
-    /** Vignette du deck de swipe : ratio 4:5, légère. */
-    private const THUMB_TRANSFORM = 'c_fill,g_auto,w_600,h_750,q_auto,f_webp';
+    /** Carte du deck de swipe (plein écran de téléphone, ratio ~2:3) : nette mais légère. */
+    private const THUMB_TRANSFORM = 'c_fill,g_auto,w_800,h_1200,q_auto,f_webp';
 
     /** Vue détail : haute définition, plafonnée. */
     private const FULL_TRANSFORM = 'c_limit,w_1600,h_2000,q_auto:good,f_webp';
@@ -39,6 +39,12 @@ class CloudinaryService
             ->filter(fn ($env, $key) => blank($this->setting($key)))
             ->values()
             ->all();
+    }
+
+    /** Une photo hébergée chez nous (et non une photo de démonstration externe) peut voir ses URL recalculées. */
+    public function owns(string $publicId): bool
+    {
+        return $this->isConfigured() && str_starts_with($publicId, trim((string) config('services.cloudinary.items_folder'), '/ ').'/');
     }
 
     /** Dossier réservé à un vendeur, ex : flipit/items/<user_id>. */

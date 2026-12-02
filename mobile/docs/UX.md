@@ -62,6 +62,10 @@ Accessible par le bouton **Vendre** (Explore), la ligne « Vendre un article » 
 - **Validation** : les erreurs s'affichent sous le champ concerné, en français, et disparaissent dès que le champ est corrigé. Les erreurs renvoyées par le serveur sont affichées au même endroit, et la saisie est conservée.
 - **Publication** : bouton désactivé tant qu'une photo est en cours d'envoi ; succès → « Votre article est en ligne » et ouverture de la fiche.
 
+### Le deck, en plein cadre (référence : Tinder)
+
+La carte occupe tout l'espace entre l'en-tête et la barre d'onglets. La photo est plein cadre ; le prix, le titre, la taille/l'état, le lieu et la note du vendeur se lisent sur un dégradé sombre en bas. Les boutons (annuler, passer, super like, j'aime) sont posés sur la carte et restent fixes pendant le swipe. En haut, des segments indiquent le nombre de photos : toucher le bord droit/gauche de la carte passe à la photo suivante/précédente ; toucher le centre, ou la flèche ⌃ en bas à droite, ouvre la fiche détaillée. Les vignettes sont servies en 800×1200 (recalculées aussi pour les articles déjà publiés).
+
 ### Gérer ses articles (CRUD)
 
 Sur la fiche de son propre article (tant qu'il est disponible), **Modifier ou supprimer** ouvre le même formulaire que la publication, pré-rempli (photos déjà en ligne incluses, rien à renvoyer). Enregistrer met à jour l'article ; **Supprimer l'article** demande confirmation. Un article réservé ou vendu n'est plus modifiable.

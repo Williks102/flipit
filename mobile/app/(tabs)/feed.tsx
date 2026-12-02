@@ -118,13 +118,14 @@ export default function FeedScreen() {
           ) : null}
         </View>
       ) : (
-        <>
+        <View className="flex-1">
           <SwipeDeck
             ref={deckRef}
             items={feed.deck}
             onSwipe={handleSwipe}
             onOpen={(item) => router.push({ pathname: '/item/[id]', params: { id: item.id } })}
           />
+          {/* Boutons posés sur la carte, fixes pendant le swipe */}
           <ActionButtons
             canRewind={feed.canRewind}
             onRewind={feed.rewind}
@@ -132,7 +133,7 @@ export default function FeedScreen() {
             onSuperLike={() => deckRef.current?.swipe('super_like')}
             onLike={() => deckRef.current?.swipe('like')}
           />
-        </>
+        </View>
       )}
     </SafeAreaView>
   );

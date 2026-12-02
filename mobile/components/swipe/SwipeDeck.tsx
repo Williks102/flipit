@@ -15,7 +15,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import type { Item } from '@/lib/types';
 import { decideSwipe, flyTarget, type SwipeAction } from '@/lib/swipe';
-import { SwipeCard } from './SwipeCard';
+import { INFO_BUTTON, SwipeCard } from './SwipeCard';
 
 export interface SwipeDeckHandle {
   /** Fait partir la carte du dessus (utilisé par les boutons). */
@@ -50,13 +50,13 @@ export const SwipeDeck = forwardRef<SwipeDeckHandle, SwipeDeckProps>(function Sw
     setArea({ width, height });
   };
 
-  // Carte au format 4:5, la plus grande possible dans la zone
-  const cardWidth = area ? Math.min(area.width, area.height * 0.8) : 0;
-  const cardHeight = cardWidth * 1.25;
+  // Carte plein cadre : elle occupe toute la zone, avec une fine marge
+  const cardWidth = area ? area.width - 12 : 0;
+  const cardHeight = area ? area.height - 6 : 0;
   const visible = items.slice(0, VISIBLE_CARDS);
 
   return (
-    <View className="flex-1 items-center justify-center px-3" onLayout={onLayout}>
+    <View className="flex-1 items-center justify-center" onLayout={onLayout}>
       {area
         ? [...visible].reverse().map((item) => {
             const index = visible.indexOf(item);
@@ -95,8 +95,7 @@ function BehindCard({
 }) {
   const style = useAnimatedStyle(() => ({
     transform: [
-      { translateY: interpolate(progress.value, [0, 1], [14 * index, 14 * (index - 1)], Extrapolation.CLAMP) },
-      { scale: interpolate(progress.value, [0, 1], [1 - 0.05 * index, 1 - 0.05 * (index - 1)], Extrapolation.CLAMP) },
+      { scale: interpolate(progress.value, [0, 1], [1 - 0.04 * index, 1 - 0.04 * (index - 1)], Extrapolation.CLAMP) },
     ],
   }));
 
@@ -128,6 +127,8 @@ const TopCard = forwardRef<TopCardHandle, TopCardProps>(function TopCard(
   const tx = useSharedValue(0);
   const ty = useSharedValue(0);
   const flying = useSharedValue(false);
+  /** Photo affichée : toucher le bord gauche / droit de la carte fait défiler les photos (comme Tinder). */
+  const [photoIndex, setPhotoIndex] = useState(0);
 
   /** Appelé sur le thread JS une fois la carte sortie de l'écran. */
   const commit = (action: SwipeAction) => {
@@ -179,12 +180,30 @@ const TopCard = forwardRef<TopCardHandle, TopCardProps>(function TopCard(
     },
   });
 
-  // Un simple tap (sans déplacement) ouvre la fiche ; le glissement garde la priorité
+  // Un simple tap (sans déplacement) : bords = photo précédente / suivante, centre ou flèche = fiche détaillée.
+  // Le glissement garde la priorité.
+  const photoCount = item.images.length;
   const tap = useTapGesture({
     runOnJS: true,
     maxDeltaX: 10,
     maxDeltaY: 10,
-    onActivate: () => onOpen(item),
+    onActivate: (event) => {
+      const onInfoArrow =
+        event.x >= width - INFO_BUTTON.right - INFO_BUTTON.size - 12 &&
+        event.y >= height - INFO_BUTTON.bottom - INFO_BUTTON.size - 12 &&
+        event.y <= height - INFO_BUTTON.bottom + 12;
+      if (photoCount > 1 && !onInfoArrow && event.y < height - 150) {
+        if (event.x < width * 0.3) {
+          setPhotoIndex((index) => Math.max(0, index - 1));
+          return;
+        }
+        if (event.x > width * 0.7) {
+          setPhotoIndex((index) => Math.min(photoCount - 1, index + 1));
+          return;
+        }
+      }
+      onOpen(item);
+    },
   });
   const gesture = useExclusiveGestures(pan, tap);
 
@@ -199,7 +218,7 @@ const TopCard = forwardRef<TopCardHandle, TopCardProps>(function TopCard(
   return (
     <GestureDetector gesture={gesture}>
       <Animated.View style={[{ position: 'absolute', width, height }, style]}>
-        <SwipeCard item={item} width={width} height={height} tx={tx} ty={ty} />
+        <SwipeCard item={item} width={width} height={height} photoIndex={photoIndex} tx={tx} ty={ty} />
       </Animated.View>
     </GestureDetector>
   );

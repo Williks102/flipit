@@ -88,7 +88,7 @@ class ItemTest extends TestCase
         $this->assertCount(2, $images);
         $this->assertStringStartsWith('https://res.cloudinary.com/demo-cloud/image/upload/', $images[0]['thumb_url']);
         $this->assertStringContainsString('f_webp', $images[0]['thumb_url']);
-        $this->assertStringContainsString('w_600,h_750', $images[0]['thumb_url']);
+        $this->assertStringContainsString('w_800,h_1200', $images[0]['thumb_url']);
         $this->assertStringContainsString('f_webp', $images[0]['full_url']);
         $this->assertStringEndsWith("flipit/items/{$me->id}/abc123", $images[0]['full_url']);
 
@@ -234,5 +234,19 @@ class ItemTest extends TestCase
         $this->assertSame('demo-cloud', $data['cloud_name']);
         $this->assertSame('123456', $data['api_key']);
         $this->assertSame(sha1("folder=flipit/items/{$me->id}&timestamp={$data['timestamp']}secret"), $data['signature']);
+    }
+
+    public function test_image_urls_follow_the_current_thumbnail_format_even_for_older_items(): void
+    {
+        $seller = User::factory()->create();
+        $old = Item::factory()->create(['seller_id' => $seller->id, 'images' => [
+            ['public_id' => "flipit/items/{$seller->id}/abc", 'thumb_url' => 'https://res.cloudinary.com/demo-cloud/image/upload/c_fill,w_600,h_750/old', 'full_url' => 'x'],
+        ]]);
+        $demo = Item::factory()->create(['images' => [['public_id' => 'demo/picsum', 'thumb_url' => 'https://picsum.photos/seed/a/600/750', 'full_url' => 'https://picsum.photos/seed/a/1200/1500']]]);
+
+        $this->actingAs($seller)->getJson("/api/items/{$old->id}")->assertOk()
+            ->assertJsonPath('data.images.0.thumb_url', "https://res.cloudinary.com/demo-cloud/image/upload/c_fill,g_auto,w_800,h_1200,q_auto,f_webp/flipit/items/{$seller->id}/abc");
+        $this->actingAs($seller)->getJson("/api/items/{$demo->id}")->assertOk()
+            ->assertJsonPath('data.images.0.thumb_url', 'https://picsum.photos/seed/a/600/750');
     }
 }
