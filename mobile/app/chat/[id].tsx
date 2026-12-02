@@ -58,6 +58,9 @@ export default function ChatScreen() {
   const isBuyer = role === 'buyer';
   const hasPendingOffer = chat.messages.some((m) => m.type === 'offer' && m.offer_status === 'pending');
   const canMakeOffer = isBuyer && item.status === 'available' && !hasPendingOffer;
+  // Dernière offre acceptée : l'acheteur peut acheter à ce prix (le serveur l'applique au paiement)
+  const acceptedOffer = [...chat.messages].reverse().find((m) => m.type === 'offer' && m.offer_status === 'accepted');
+  const canBuyAtOffer = isBuyer && item.status === 'available' && !!acceptedOffer && !hasPendingOffer;
   const status = ITEM_STATUS[item.status];
 
   async function sendText() {
@@ -129,6 +132,18 @@ export default function ChatScreen() {
           }
         />
       )}
+
+      {canBuyAtOffer && acceptedOffer ? (
+        <View className="mx-4 mb-2 flex-row items-center gap-3 rounded-2xl bg-green-50 p-3">
+          <View className="flex-1">
+            <Text className="text-xs font-semibold uppercase text-green-700">Offre acceptée</Text>
+            <Text className="text-lg font-extrabold text-navy">{formatPrice(acceptedOffer.offer_amount ?? 0, item.currency)}</Text>
+          </View>
+          <View className="w-40">
+            <Button title="Acheter à ce prix" size="sm" icon="bag-handle-outline" onPress={() => router.push({ pathname: '/checkout/[itemId]', params: { itemId: item.id } })} />
+          </View>
+        </View>
+      ) : null}
 
       {canMakeOffer ? (
         <View className="flex-row px-4 pb-2">

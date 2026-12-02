@@ -438,4 +438,98 @@ class PaymentTest extends TestCase
         $this->assertCount(1, $this->actingAs($seller)->getJson('/api/orders?role=seller')->json('data'));
         $this->assertCount(0, $this->actingAs($seller)->getJson('/api/orders?role=buyer')->json('data'));
     }
+
+    // ---------- Aperçu du prix, contrepartie, page de retour ----------
+
+    public function test_quote_requires_authentication(): void
+    {
+        $this->getJson('/api/orders/quote?item_id='.$this->item()->id)->assertUnauthorized();
+    }
+
+    public function test_quote_returns_the_amounts_without_creating_an_order(): void
+    {
+        $buyer = User::factory()->create();
+        $item = $this->item();
+
+        $this->actingAs($buyer)->getJson("/api/orders/quote?item_id={$item->id}")
+            ->assertOk()
+            ->assertJsonPath('data.item_price', 10000)
+            ->assertJsonPath('data.buyer_protection_fee', 800)
+            ->assertJsonPath('data.delivery_fee', 0)
+            ->assertJsonPath('data.total', 10800)
+            ->assertJsonPath('data.currency', 'XOF')
+            ->assertJsonPath('data.negotiated', false)
+            ->assertJsonPath('data.list_price', 10000);
+
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertSame('available', $item->fresh()->status);
+    }
+
+    public function test_quote_uses_the_accepted_offer_and_matches_what_checkout_charges(): void
+    {
+        $this->fakePaystackOk();
+        $buyer = User::factory()->create();
+        $item = $this->item();
+        $conversation = Conversation::create(['item_id' => $item->id, 'buyer_id' => $buyer->id, 'seller_id' => $item->seller_id]);
+        $conversation->messages()->create(['sender_id' => $buyer->id, 'type' => 'offer', 'offer_amount' => 7000, 'offer_status' => 'accepted']);
+
+        $quote = $this->actingAs($buyer)->getJson("/api/orders/quote?item_id={$item->id}")
+            ->assertOk()->assertJsonPath('data.negotiated', true)->assertJsonPath('data.item_price', 7000)
+            ->assertJsonPath('data.list_price', 10000)->json('data');
+
+        $this->actingAs($buyer)->postJson('/api/orders/checkout', ['item_id' => $item->id])->assertCreated();
+
+        // Ce que l'acheteur a vu = ce qui est facturé
+        $order = Order::first();
+        $this->assertSame((float) $quote['item_price'], (float) $order->item_price);
+        $this->assertSame((float) $quote['buyer_protection_fee'], (float) $order->buyer_protection_fee);
+        $this->assertSame((float) $quote['total'], (float) $order->total_paid);
+    }
+
+    public function test_quote_refuses_own_or_unavailable_items(): void
+    {
+        $buyer = User::factory()->create();
+        $own = $this->item(['seller_id' => $buyer->id]);
+        $sold = $this->item(['status' => 'sold']);
+
+        $this->actingAs($buyer)->getJson("/api/orders/quote?item_id={$own->id}")->assertUnprocessable();
+        $this->actingAs($buyer)->getJson("/api/orders/quote?item_id={$sold->id}")->assertStatus(409);
+        $this->actingAs($buyer)->getJson('/api/orders/quote?item_id=pas-un-uuid')->assertUnprocessable();
+    }
+
+    public function test_orders_expose_the_other_party_but_never_contact_details(): void
+    {
+        $this->fakePaystackOk();
+        $buyer = User::factory()->create(['full_name' => 'Awa Koné']);
+        $item = $this->item();
+        $seller = User::find($item->seller_id);
+        $seller->update(['full_name' => 'Kouamé Yao']);
+
+        $asBuyer = $this->actingAs($buyer)->postJson('/api/orders/checkout', ['item_id' => $item->id])->assertCreated();
+        $this->assertSame('Kouamé Yao', $asBuyer->json('data.counterpart.full_name'));
+
+        $order = Order::first();
+        $this->webhook($this->chargeSuccess($order))->assertOk();
+
+        $asSeller = $this->actingAs($seller)->getJson("/api/orders/{$order->id}")->assertOk();
+        $this->assertSame('Awa Koné', $asSeller->json('data.counterpart.full_name'));
+        $this->assertArrayNotHasKey('email', $asSeller->json('data.counterpart'));
+        $this->assertArrayNotHasKey('phone', $asSeller->json('data.counterpart'));
+    }
+
+    public function test_paystack_is_given_a_callback_url_to_our_return_page(): void
+    {
+        $this->fakePaystackOk();
+        config(['services.paystack.callback_url' => null]);
+
+        $this->actingAs(User::factory()->create())->postJson('/api/orders/checkout', ['item_id' => $this->item()->id])->assertCreated();
+
+        Http::assertSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/transaction/initialize')
+            && str_ends_with($r['callback_url'], '/payment/return'));
+    }
+
+    public function test_payment_return_page_is_public_and_in_french(): void
+    {
+        $this->get('/payment/return')->assertOk()->assertSee('Retournez dans l’application', false)->assertSee('flipit://orders', false);
+    }
 }

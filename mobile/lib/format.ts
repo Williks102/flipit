@@ -37,3 +37,13 @@ export function suggestedOffers(price: string | number): number[] {
     .map((ratio) => Math.max(1, Math.round((base * ratio) / 100) * 100))
     .filter((amount, index, all) => amount < base && all.indexOf(amount) === index);
 }
+
+export const ORDER_STATUS: Record<string, { label: string; tone: 'success' | 'warning' | 'neutral' | 'brand' }> = {
+  pending_payment: { label: 'Paiement en attente', tone: 'warning' },
+  paid_in_escrow: { label: 'Payée · à remettre', tone: 'brand' },
+  shipped: { label: 'En cours de remise', tone: 'brand' },
+  delivered: { label: 'Remise effectuée', tone: 'brand' },
+  completed: { label: 'Terminée', tone: 'success' },
+  disputed: { label: 'En litige', tone: 'warning' },
+  refunded: { label: 'Remboursée', tone: 'neutral' },
+};

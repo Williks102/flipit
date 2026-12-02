@@ -43,6 +43,18 @@ function RootNavigator() {
           options={{ headerShown: true, title: 'Vendre un article', presentation: 'modal', headerBackTitle: 'Annuler', headerTintColor: colors.navy }}
         />
         <Stack.Screen
+          name="checkout/[itemId]"
+          options={{ headerShown: true, title: 'Paiement', headerBackTitle: 'Retour', headerTintColor: colors.navy }}
+        />
+        <Stack.Screen
+          name="orders/index"
+          options={{ headerShown: true, title: 'Mes commandes', headerBackTitle: 'Retour', headerTintColor: colors.navy }}
+        />
+        <Stack.Screen
+          name="orders/[id]"
+          options={{ headerShown: true, title: 'Commande', headerBackTitle: 'Retour', headerTintColor: colors.navy }}
+        />
+        <Stack.Screen
           name="my-items"
           options={{ headerShown: true, title: 'Mes articles', headerBackTitle: 'Retour', headerTintColor: colors.navy }}
         />

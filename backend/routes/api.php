@@ -44,6 +44,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('conversations/{conversation}/messages', [ConversationController::class, 'messages'])->whereUuid('conversation');
     Route::post('conversations/{conversation}/messages', [ConversationController::class, 'sendMessage'])
         ->whereUuid('conversation')->middleware('throttle:120,1');
+    Route::get('orders/quote', [OrderController::class, 'quote']);
     Route::post('orders/checkout', [OrderController::class, 'checkout'])->middleware('throttle:10,1');
     Route::get('orders', [OrderController::class, 'index']);
     Route::get('orders/{order}', [OrderController::class, 'show'])->whereUuid('order');

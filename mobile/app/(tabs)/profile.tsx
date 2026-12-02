@@ -8,12 +8,16 @@ import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { useAuth } from '@/hooks/useAuth';
+import { useOrders } from '@/hooks/useOrders';
 import { formatPrice } from '@/lib/format';
 import { colors } from '@/lib/theme';
 
 export default function ProfileScreen() {
   const { user, signOut } = useAuth();
   const [loading, setLoading] = useState(false);
+  const orders = useOrders();
+  // Ventes payées dont l'article attend d'être remis : l'action la plus urgente d'un vendeur
+  const toHandOver = (orders.data ?? []).filter((o) => o.role === 'seller' && o.status === 'paid_in_escrow').length;
 
   if (!user) return null;
 
@@ -47,6 +51,12 @@ export default function ProfileScreen() {
 
         <View className="overflow-hidden rounded-2xl border border-line">
           <MenuRow icon="add-circle-outline" label="Vendre un article" onPress={() => router.push('/sell')} />
+          <MenuRow
+            icon="receipt-outline"
+            label="Mes commandes"
+            badge={toHandOver > 0 ? `${toHandOver} à remettre` : undefined}
+            onPress={() => router.push('/orders')}
+          />
           <MenuRow icon="pricetags-outline" label="Mes articles" onPress={() => router.push('/my-items')} />
           <MenuRow icon="heart-outline" label="Mes favoris" onPress={() => router.navigate('/favorites')} last />
         </View>
@@ -71,7 +81,7 @@ export default function ProfileScreen() {
   );
 }
 
-function MenuRow({ icon, label, onPress, last = false }: { icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void; last?: boolean }): ReactNode {
+function MenuRow({ icon, label, onPress, last = false, badge }: { icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void; last?: boolean; badge?: string }): ReactNode {
   return (
     <Pressable
       accessibilityRole="button"
@@ -79,6 +89,7 @@ function MenuRow({ icon, label, onPress, last = false }: { icon: keyof typeof Io
       className={`flex-row items-center gap-3 bg-white px-4 py-4 active:bg-surface ${last ? '' : 'border-b border-line'}`}>
       <Ionicons name={icon} size={22} color={colors.navy} />
       <Text className="flex-1 text-base font-medium text-ink">{label}</Text>
+      {badge ? <Text className="rounded-full bg-brand px-2.5 py-1 text-xs font-bold text-white">{badge}</Text> : null}
       <Ionicons name="chevron-forward" size={18} color={colors.muted} />
     </Pressable>
   );

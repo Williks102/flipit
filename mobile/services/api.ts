@@ -13,6 +13,8 @@ export class ApiError extends Error {
     message: string,
     /** Erreurs de validation Laravel : { champ: ["message", ...] } */
     public errors?: Record<string, string[]>,
+    /** Corps complet de la réponse d'erreur (données supplémentaires de l'API). */
+    public data?: Record<string, unknown> | null,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -94,6 +96,7 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
       response.status,
       data?.message ?? 'Une erreur est survenue. Réessayez dans un instant.',
       data?.errors,
+      data,
     );
   }
 
