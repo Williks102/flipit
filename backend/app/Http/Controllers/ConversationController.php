@@ -58,6 +58,7 @@ class ConversationController extends Controller
         $userId = $request->user()->id;
 
         $conversations = Conversation::query()
+            ->withUnreadFor($userId)
             ->where(fn ($q) => $q->where('buyer_id', $userId)->orWhere('seller_id', $userId))
             ->orderByDesc('last_message_at')
             ->limit(100)
@@ -115,6 +116,35 @@ class ConversationController extends Controller
         return response()->json(['data' => $messages->map->toApiArray()->all()]);
     }
 
+    /** Marque la conversation comme lue pour l'utilisateur (appelé à l'ouverture et à l'arrivée de nouveaux messages). */
+    public function markRead(Request $request, Conversation $conversation): JsonResponse
+    {
+        if ($denied = $this->denyNonParticipant($request, $conversation)) {
+            return $denied;
+        }
+
+        $conversation->markReadFor($request->user()->id);
+
+        return response()->json(['data' => ['unread_count' => 0]]);
+    }
+
+    /** Total pour la pastille de l'onglet Messages : messages non lus, et nombre de conversations concernées. */
+    public function unread(Request $request): JsonResponse
+    {
+        $userId = $request->user()->id;
+
+        $counts = Conversation::query()
+            ->withUnreadFor($userId)
+            ->where(fn ($q) => $q->where('buyer_id', $userId)->orWhere('seller_id', $userId))
+            ->get()
+            ->pluck('unread_count');
+
+        return response()->json(['data' => [
+            'messages' => (int) $counts->sum(),
+            'conversations' => $counts->filter(fn ($n) => $n > 0)->count(),
+        ]]);
+    }
+
     public function sendMessage(StoreMessageRequest $request, Conversation $conversation): JsonResponse
     {
         if ($denied = $this->denyNonParticipant($request, $conversation)) {
@@ -154,6 +184,8 @@ class ConversationController extends Controller
                 'offer_status' => $type === 'offer' ? 'pending' : null,
             ]);
             $locked->update(['last_message_at' => now()]);
+            // Écrire dans une conversation, c'est l'avoir lue
+            $locked->markReadFor($user->id);
 
             return ['message' => $message];
         });
@@ -192,6 +224,8 @@ class ConversationController extends Controller
             'other_user' => ['id' => $other->id, 'full_name' => $other->full_name, 'avatar_url' => $other->avatar_url],
             'last_message' => $last?->toApiArray(),
             'last_message_at' => $conversation->last_message_at,
+            // Messages de l'autre participant non lus (déjà calculé par la liste, sinon compté ici)
+            'unread_count' => (int) ($conversation->getAttribute('unread_count') ?? $conversation->unreadFor($userId)),
         ];
     }
 }

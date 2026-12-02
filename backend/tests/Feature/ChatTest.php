@@ -216,4 +216,102 @@ class ChatTest extends TestCase
         // les 3 derniers, du plus ancien au plus récent
         $this->assertSame(['m6', 'm7', 'm8'], collect($latest)->pluck('content')->all());
     }
+
+    // ---------- Messages non lus ----------
+
+    private function unreadTotal(User $user): array
+    {
+        return $this->actingAs($user)->getJson('/api/conversations/unread')->assertOk()->json('data');
+    }
+
+    public function test_new_messages_are_unread_for_the_other_participant_only(): void
+    {
+        [$seller, $buyer, $item] = $this->setup2();
+        $id = $this->open($buyer, $item);
+
+        $this->actingAs($buyer)->postJson("/api/conversations/{$id}/messages", ['content' => 'Bonjour']);
+        $this->actingAs($buyer)->postJson("/api/conversations/{$id}/messages", ['content' => 'Encore là ?']);
+
+        $this->assertSame(['messages' => 2, 'conversations' => 1], $this->unreadTotal($seller));
+        $this->assertSame(['messages' => 0, 'conversations' => 0], $this->unreadTotal($buyer)); // ses propres messages ne comptent pas
+
+        $row = $this->actingAs($seller)->getJson('/api/conversations')->json('data.0');
+        $this->assertSame(2, $row['unread_count']);
+        $this->assertSame(0, $this->actingAs($buyer)->getJson('/api/conversations')->json('data.0.unread_count'));
+    }
+
+    public function test_marking_a_conversation_read_clears_its_unread_count(): void
+    {
+        [$seller, $buyer, $item] = $this->setup2();
+        $id = $this->open($buyer, $item);
+        $this->actingAs($buyer)->postJson("/api/conversations/{$id}/messages", ['content' => 'Bonjour']);
+
+        $this->actingAs($seller)->postJson("/api/conversations/{$id}/read")->assertOk()->assertJsonPath('data.unread_count', 0);
+
+        $this->assertSame(['messages' => 0, 'conversations' => 0], $this->unreadTotal($seller));
+
+        // un message arrivé APRÈS la lecture redevient non lu
+        $this->travel(2)->seconds();
+        $this->actingAs($buyer)->postJson("/api/conversations/{$id}/messages", ['content' => 'Et sinon ?']);
+        $this->assertSame(1, $this->unreadTotal($seller)['messages']);
+    }
+
+    public function test_only_participants_can_mark_read_and_it_only_affects_their_side(): void
+    {
+        [$seller, $buyer, $item] = $this->setup2();
+        $id = $this->open($buyer, $item);
+        $this->actingAs($buyer)->postJson("/api/conversations/{$id}/messages", ['content' => 'Bonjour']);
+        $this->actingAs($seller)->postJson("/api/conversations/{$id}/messages", ['content' => 'Salut']);
+
+        $this->actingAs(User::factory()->create())->postJson("/api/conversations/{$id}/read")->assertForbidden();
+
+        // l'acheteur lit : sa pastille disparaît, celle du vendeur (qui a déjà répondu, donc lu) reste à 0 aussi
+        $this->actingAs($buyer)->postJson("/api/conversations/{$id}/read")->assertOk();
+        $this->assertSame(0, $this->unreadTotal($buyer)['messages']);
+    }
+
+    public function test_sending_a_message_or_answering_an_offer_counts_as_reading(): void
+    {
+        [$seller, $buyer, $item] = $this->setup2();
+        $id = $this->open($buyer, $item);
+        $this->actingAs($buyer)->postJson("/api/conversations/{$id}/messages", ['content' => 'Bonjour']);
+        $offer = $this->actingAs($buyer)->postJson("/api/conversations/{$id}/messages", ['type' => 'offer', 'offer_amount' => 7000])->json('data.id');
+        $this->assertSame(2, $this->unreadTotal($seller)['messages']);
+
+        $this->travel(2)->seconds();
+        $this->actingAs($seller)->patchJson("/api/messages/{$offer}/offer", ['status' => 'accepted'])->assertOk();
+
+        // le vendeur a répondu : ses messages sont lus ; l'acheteur voit « Offre acceptée » en non lu
+        $this->assertSame(0, $this->unreadTotal($seller)['messages']);
+        $this->assertSame(1, $this->unreadTotal($buyer)['messages']);
+    }
+
+    public function test_system_messages_from_the_server_are_unread_for_the_affected_party(): void
+    {
+        [$seller, $buyer, $item] = $this->setup2();
+        $id = $this->open($buyer, $item);
+
+        // paiement reçu : message système émis « au nom de l'acheteur » → non lu pour le vendeur
+        $conversation = \App\Models\Conversation::find($id);
+        $conversation->markReadFor($seller->id);
+        $this->travel(2)->seconds();
+        $conversation->messages()->create(['sender_id' => $buyer->id, 'type' => 'system', 'content' => 'Paiement reçu']);
+
+        $this->assertSame(1, $this->unreadTotal($seller)['messages']);
+        $this->assertSame(0, $this->unreadTotal($buyer)['messages']);
+    }
+
+    public function test_existing_conversations_summary_includes_unread_on_show(): void
+    {
+        [$seller, $buyer, $item] = $this->setup2();
+        $id = $this->open($buyer, $item);
+        $this->actingAs($buyer)->postJson("/api/conversations/{$id}/messages", ['content' => 'Bonjour']);
+
+        $this->actingAs($seller)->getJson("/api/conversations/{$id}")->assertOk()->assertJsonPath('data.unread_count', 1);
+    }
+
+    public function test_unread_endpoints_require_authentication(): void
+    {
+        $this->getJson('/api/conversations/unread')->assertUnauthorized();
+    }
 }
