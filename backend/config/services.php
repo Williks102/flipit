@@ -43,4 +43,11 @@ return [
         'items_folder' => env('CLOUDINARY_ITEMS_FOLDER', 'flipit/items'),
     ],
 
+    'paystack' => [
+        'secret_key' => env('PAYSTACK_SECRET_KEY'),
+        'base_url' => env('PAYSTACK_BASE_URL', 'https://api.paystack.co'),
+        // Page ou lien profond vers lequel Paystack renvoie l'acheteur après paiement (optionnel)
+        'callback_url' => env('PAYSTACK_CALLBACK_URL'),
+    ],
+
 ];
