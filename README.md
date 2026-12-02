@@ -150,7 +150,7 @@ Chaque nouveau message, offre, réponse à une offre, paiement reçu ou décisio
 
 Le compte administrateur est créé (ou promu) à chaque déploiement par `AdminSeeder` à partir de `ADMIN_EMAIL` et `ADMIN_PASSWORD` (12 caractères minimum), à renseigner dans Render ; ne jamais les écrire dans le dépôt. L'écran **Administration** apparaît alors dans le Profil de l'application, uniquement pour ce compte.
 
-Routes `/api/admin/*` (`auth:sanctum` + rôle admin ; un compte suspendu ne peut plus se connecter) : `stats`, `orders` (liste filtrable, détail, `refund`, `release`, `unlock-pin`), `users` (recherche, `block`, `unblock`), `items` (retrait), `collections` et `categories` (gestion d'Explore), `audit`. Toute décision exige une raison et est inscrite dans le journal. Un remboursement passe d'abord par Paystack ; la commande n'est marquée remboursée qu'une fois Paystack d'accord. Les commandes payées non remises depuis `stuck_order_days` (3) jours sont signalées « à traiter ».
+Routes `/api/admin/*` (`auth:sanctum` + rôle admin ; un compte suspendu ne peut plus se connecter) : `stats`, `orders` (liste filtrable, détail, `refund`, `release`, `unlock-pin`), `users` (recherche, `block`, `unblock`), `items` (liste, détail, création au nom de l'administrateur, modification de tout article, retrait), `collections` et `categories` (gestion d'Explore), `audit`. Toute décision exige une raison et est inscrite dans le journal. Un remboursement passe d'abord par Paystack ; la commande n'est marquée remboursée qu'une fois Paystack d'accord. Les commandes payées non remises depuis `stuck_order_days` (3) jours sont signalées « à traiter ».
 
 ## Données de démonstration
 

@@ -149,7 +149,12 @@ export default function ItemScreen() {
 
     <View className="gap-2 border-t border-line bg-white px-4 py-3">
       {isOwnItem ? (
-        <Text className="text-center text-sm text-muted">C’est votre article.</Text>
+        <View className="gap-2">
+          <Text className="text-center text-sm text-muted">C’est votre article.</Text>
+          {item.status === 'available' ? (
+            <Button title="Modifier ou supprimer" icon="create-outline" variant="secondary" onPress={() => router.push({ pathname: '/edit-item/[id]', params: { id: item.id } })} />
+          ) : null}
+        </View>
       ) : item.status !== 'available' ? (
         <Text className="text-center text-sm text-muted">Cet article n’est plus disponible.</Text>
       ) : (

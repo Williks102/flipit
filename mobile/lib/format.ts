@@ -76,6 +76,8 @@ export const AUDIT_LABELS: Record<string, string> = {
   'order.unlock_pin': 'PIN débloqué',
   'user.block': 'Compte suspendu',
   'user.unblock': 'Compte réactivé',
+  'item.create': 'Article créé',
+  'item.update': 'Article modifié',
   'item.remove': 'Article retiré',
   'collection.create': 'Collection créée',
   'collection.update': 'Collection modifiée',

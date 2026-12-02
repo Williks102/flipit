@@ -37,7 +37,7 @@ export default function ExploreScreen() {
         {data.featured_collections.length > 0 ? (
           <View className="gap-3">
             <Text className="px-4 text-lg font-bold text-navy">À la une</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-3 px-4">
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerClassName="gap-3 px-4">
               {data.featured_collections.map((collection) => (
                 <CollectionBanner
                   key={collection.id}

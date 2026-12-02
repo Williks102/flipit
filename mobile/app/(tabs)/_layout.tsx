@@ -26,8 +26,8 @@ export default function TabsLayout() {
         tabBarStyle: { borderTopColor: colors.line },
         tabBarBadgeStyle: { backgroundColor: colors.brand, color: colors.white, fontSize: 11, fontWeight: '700' },
       }}>
-      <Tabs.Screen name="explore" options={{ title: 'Explore', tabBarIcon: tabIcon('compass', 'compass-outline') }} />
       <Tabs.Screen name="feed" options={{ title: 'Swipe', tabBarIcon: tabIcon('layers', 'layers-outline') }} />
+      <Tabs.Screen name="explore" options={{ title: 'Explore', tabBarIcon: tabIcon('compass', 'compass-outline') }} />
       <Tabs.Screen name="favorites" options={{ title: 'Favoris', tabBarIcon: tabIcon('heart', 'heart-outline') }} />
       <Tabs.Screen
         name="messages"

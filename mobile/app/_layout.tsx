@@ -58,6 +58,10 @@ function RootNavigator() {
         />
         <Stack.Screen name="admin" options={{ headerShown: false }} />
         <Stack.Screen
+          name="edit-item/[id]"
+          options={{ headerShown: true, title: 'Modifier l’article', headerBackTitle: 'Retour', headerTintColor: colors.navy }}
+        />
+        <Stack.Screen
           name="my-items"
           options={{ headerShown: true, title: 'Mes articles', headerBackTitle: 'Retour', headerTintColor: colors.navy }}
         />

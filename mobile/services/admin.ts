@@ -1,4 +1,5 @@
 import type {
+  Item,
   AdminCategory,
   AdminCollection,
   AdminItem,
@@ -9,6 +10,7 @@ import type {
   Page,
 } from '@/lib/types';
 import { api } from './api';
+import type { ItemPatch, NewItem } from './items';
 
 type Query = Record<string, string | number | boolean | undefined>;
 
@@ -29,6 +31,9 @@ export const adminService = {
   unblockUser: (id: string) => api<{ data: AdminUser }>(`/admin/users/${id}/unblock`, { method: 'POST' }).then((r) => r.data),
 
   items: (query: Query) => api<Page<AdminItem>>('/admin/items', { query }),
+  item: (id: string) => api<{ data: Item }>(`/admin/items/${id}`).then((r) => r.data),
+  createItem: (body: NewItem) => api<{ data: Item }>('/admin/items', { method: 'POST', body }).then((r) => r.data),
+  updateItem: (id: string, body: ItemPatch) => api<{ data: Item }>(`/admin/items/${id}`, { method: 'PATCH', body }).then((r) => r.data),
   removeItem: (id: string, reason: string) => api<{ message: string }>(`/admin/items/${id}`, { method: 'DELETE', body: { reason } }),
 
   collections: () => api<{ data: AdminCollection[] }>('/admin/collections').then((r) => r.data),

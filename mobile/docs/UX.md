@@ -19,14 +19,15 @@ Racine (pile)
 │   └── register
 └── connecté
     ├── (tabs)                barre d'onglets
+    │   ├── Swipe             1er onglet, ouverture de l'app : deck (tous les articles, ou filtré par catégorie / collection)
     │   ├── Explore           point d'entrée thématique → ouvre le deck filtré
-    │   ├── Swipe             deck (tous les articles, ou filtré par catégorie / collection)
     │   ├── Favoris           articles likés (grille)
     │   ├── Messages          conversations (acheteur ou vendeur)
     │   └── Profil            identité, portefeuille, accès à Mes articles
     ├── item/[id]             fiche article : Discuter / Faire une offre
     ├── chat/[id]             conversation : messages, offres, réponse du vendeur
     ├── sell                  publier un article (modale)
+    ├── edit-item/[id]        modifier ou supprimer son article
     ├── checkout/[itemId]     récapitulatif et paiement
     ├── orders/index          Mes commandes (achats / ventes)
     ├── orders/[id]           suivi d'une commande : PIN de l'acheteur, saisie du PIN par le vendeur
@@ -61,6 +62,10 @@ Accessible par le bouton **Vendre** (Explore), la ligne « Vendre un article » 
 - **Validation** : les erreurs s'affichent sous le champ concerné, en français, et disparaissent dès que le champ est corrigé. Les erreurs renvoyées par le serveur sont affichées au même endroit, et la saisie est conservée.
 - **Publication** : bouton désactivé tant qu'une photo est en cours d'envoi ; succès → « Votre article est en ligne » et ouverture de la fiche.
 
+### Gérer ses articles (CRUD)
+
+Sur la fiche de son propre article (tant qu'il est disponible), **Modifier ou supprimer** ouvre le même formulaire que la publication, pré-rempli (photos déjà en ligne incluses, rien à renvoyer). Enregistrer met à jour l'article ; **Supprimer l'article** demande confirmation. Un article réservé ou vendu n'est plus modifiable.
+
 ### Messages non lus
 
 Une pastille orange sur l'onglet **Messages** indique le nombre de messages non lus (« 9+ » au-delà), mise à jour toutes les 15 s. Dans la liste, une conversation non lue est en gras avec son compteur. Ouvrir la conversation la marque lue ; un message reçu pendant qu'elle est ouverte est lu aussitôt (interrogation toutes les 4 s). Répondre vaut lecture.
@@ -75,7 +80,7 @@ Sur une commande payée, un encadré « Un problème ? » propose : **Annuler la
 
 ### Administration
 
-Ligne **Administration** du Profil, visible du seul administrateur (les autres sont renvoyés au Profil). Sections : tableau de bord (litiges, commandes bloquées, argent en séquestre), commandes (rembourser l'acheteur, valider la vente et payer le vendeur, débloquer le PIN), utilisateurs (suspendre/réactiver), articles (retirer), collections Explore (créer, masquer, modifier, supprimer), catégories, journal des décisions. Chaque décision grave passe par une feuille qui exige une raison.
+Ligne **Administration** du Profil, visible du seul administrateur (les autres sont renvoyés au Profil). Sections : tableau de bord (litiges, commandes bloquées, argent en séquestre), commandes (rembourser l'acheteur, valider la vente et payer le vendeur, débloquer le PIN), utilisateurs (suspendre/réactiver), articles (créer, modifier même vendu, retirer avec raison), collections Explore (créer, masquer, modifier, supprimer), catégories, journal des décisions. Chaque décision grave passe par une feuille qui exige une raison.
 
 ### À venir (ordre prévu)
 

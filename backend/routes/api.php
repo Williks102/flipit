@@ -82,6 +82,9 @@ Route::middleware(['auth:sanctum', 'not.blocked', 'admin'])->prefix('admin')->gr
     Route::post('users/{user}/unblock', [Admin\UserAdminController::class, 'unblock'])->whereUuid('user');
 
     Route::get('items', [Admin\ItemAdminController::class, 'index']);
+    Route::post('items', [Admin\ItemAdminController::class, 'store'])->middleware('throttle:30,1');
+    Route::get('items/{item}', [Admin\ItemAdminController::class, 'show'])->whereUuid('item');
+    Route::patch('items/{item}', [Admin\ItemAdminController::class, 'update'])->whereUuid('item');
     Route::delete('items/{item}', [Admin\ItemAdminController::class, 'destroy'])->whereUuid('item');
 
     Route::get('collections', [Admin\CollectionAdminController::class, 'index']);
