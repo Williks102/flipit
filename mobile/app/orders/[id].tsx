@@ -104,7 +104,7 @@ function StatusHeader({ order }: { order: Order }) {
   const content = (() => {
     switch (order.status) {
       case 'pending_payment':
-        return { icon: 'time-outline', color: colors.warning, title: 'Paiement en attente', text: 'Dès que votre paiement est confirmé par Paystack, vous recevez votre code PIN.' } as const;
+        return { icon: 'time-outline', color: colors.warning, title: 'Paiement en attente', text: order.payment_provider === 'feexpay' ? 'Validez la demande de paiement reçue sur votre téléphone. Dès qu’elle est confirmée, vous recevez votre code PIN.' : 'Dès que votre paiement est confirmé par Paystack, vous recevez votre code PIN.' } as const;
       case 'paid_in_escrow':
       case 'shipped':
       case 'delivered':
@@ -165,9 +165,15 @@ function PendingPayment({ order }: { order: Order }) {
     <View className="gap-3 rounded-2xl border border-line p-4">
       <View className="flex-row items-center gap-3">
         <ActivityIndicator color={colors.brand} />
-        <Text className="flex-1 text-sm text-ink">Vérification du paiement en cours…</Text>
+        <Text className="flex-1 text-sm text-ink">
+          {order.payment_provider === 'feexpay' ? 'En attente de votre validation sur le téléphone…' : 'Vérification du paiement en cours…'}
+        </Text>
       </View>
-      <Text className="text-xs text-muted">Si vous avez quitté la page de paiement sans payer, vous pouvez recommencer.</Text>
+      <Text className="text-xs text-muted">
+        {order.payment_provider === 'feexpay'
+          ? 'Pas de demande reçue ou délai dépassé ? Vous pouvez recommencer.'
+          : 'Si vous avez quitté la page de paiement sans payer, vous pouvez recommencer.'}
+      </Text>
       <Button
         title="Recommencer le paiement"
         variant="secondary"

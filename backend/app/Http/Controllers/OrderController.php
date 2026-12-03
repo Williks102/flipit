@@ -2,36 +2,68 @@
 
 namespace App\Http\Controllers;
 
-use App\Exceptions\PaystackException;
+use App\Exceptions\PaymentGatewayException;
 use App\Models\Conversation;
 use App\Models\Item;
 use App\Models\Message;
 use App\Models\Order;
+use App\Services\FeexPayService;
+use App\Services\OrderPayments;
 use App\Services\OrderSettlement;
 use App\Services\PaystackService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class OrderController extends Controller
 {
     /**
-     * Crée la commande (pending_payment) et initialise la transaction Paystack.
-     * L'article n'est PAS réservé ici : il l'est quand le webhook confirme le paiement.
+     * Crée la commande (pending_payment) et initialise le paiement chez le prestataire choisi (Paystack ou FeexPay).
+     * L'article n'est PAS réservé ici : il l'est quand le paiement est confirmé (webhook ou rapprochement).
      */
-    public function checkout(Request $request, PaystackService $paystack): JsonResponse
+    public function checkout(Request $request, PaystackService $paystack, FeexPayService $feexpay): JsonResponse
     {
-        $data = $request->validate(['item_id' => ['required', 'uuid', 'exists:items,id']], [
+        $data = $request->validate([
+            'item_id' => ['required', 'uuid', 'exists:items,id'],
+            'provider' => ['nullable', Rule::in(['paystack', 'feexpay'])],
+            'network' => ['nullable', 'required_if:provider,feexpay', Rule::in(array_keys(FeexPayService::NETWORKS))],
+            'phone' => ['nullable', 'required_if:provider,feexpay', 'string', 'max:20'],
+        ], [
             'item_id.required' => "L'article est obligatoire.",
             'item_id.exists' => "Cet article n'existe pas.",
+            'provider.in' => "Ce moyen de paiement n'existe pas.",
+            'network.required_if' => 'Choisissez votre réseau Mobile Money.',
+            'network.in' => 'Ce réseau Mobile Money n\'est pas pris en charge.',
+            'phone.required_if' => 'Indiquez le numéro qui paiera.',
         ]);
+
+        $available = $this->availableProviders();
+        $provider = $data['provider'] ?? $available[0];
+
+        if (! in_array($provider, $available, true)) {
+            return response()->json(['message' => "Ce moyen de paiement n'est pas disponible."], 422);
+        }
+
+        $payerPhone = null;
+        if ($provider === 'feexpay') {
+            $payerPhone = FeexPayService::normalizePhone((string) $data['phone']);
+
+            if ($payerPhone === null) {
+                return response()->json([
+                    'message' => 'Numéro invalide. Indiquez un numéro ivoirien à 10 chiffres.',
+                    'errors' => ['phone' => ['Numéro invalide. Indiquez un numéro ivoirien à 10 chiffres.']],
+                ], 422);
+            }
+        }
 
         $buyer = $request->user();
 
-        $result = DB::transaction(function () use ($data, $buyer) {
+        $result = DB::transaction(function () use ($data, $buyer, $provider, $payerPhone) {
             // Verrou : le statut est vérifié sur la ligne bloquée (CLAUDE.md §3.3)
             $item = Item::query()->whereKey($data['item_id'])->lockForUpdate()->firstOrFail();
 
@@ -58,6 +90,9 @@ class OrderController extends Controller
                 'status' => 'pending_payment',
                 'delivery_pin' => str_pad((string) random_int(0, 9999), 4, '0', STR_PAD_LEFT),
                 'paystack_reference' => 'flip-'.strtolower((string) Str::ulid()),
+                'payment_provider' => $provider,
+                'payer_phone' => $payerPhone,
+                'payer_network' => $provider === 'feexpay' ? $data['network'] : null,
             ]);
 
             return ['order' => $order];
@@ -70,27 +105,72 @@ class OrderController extends Controller
         /** @var Order $order */
         $order = $result['order'];
 
+        $payment = null;
+        $authorizationUrl = null;
+
         try {
-            $transaction = $paystack->initializeTransaction(
-                $buyer->email,
-                $order->total_paid,
-                $order->paystack_reference,
-                ['order_id' => $order->id, 'item_id' => $order->item_id],
-            );
-        } catch (PaystackException $e) {
-            Log::error('Paystack initialize failed', ['order_id' => $order->id, 'error' => $e->getMessage()]);
-            // On garde la trace : Paystack a pu créer la transaction même si sa réponse s'est perdue.
+            if ($provider === 'feexpay') {
+                $payment = $feexpay->requestToPay($order, $data['network'], $payerPhone);
+                $order->update(['feexpay_reference' => $payment['reference']]);
+            } else {
+                $transaction = $paystack->initializeTransaction(
+                    $buyer->email,
+                    $order->total_paid,
+                    $order->paystack_reference,
+                    ['order_id' => $order->id, 'item_id' => $order->item_id],
+                );
+                $authorizationUrl = $transaction['authorization_url'];
+            }
+        } catch (PaymentGatewayException $e) {
+            Log::error('Initialisation du paiement échouée', ['provider' => $provider, 'order_id' => $order->id, 'error' => $e->getMessage()]);
+            // On garde la trace : le prestataire a pu créer la transaction même si sa réponse s'est perdue.
             // Si elle est payée un jour, le webhook la rembourse (voir WebhookController).
-            $order->update(['status' => 'cancelled', 'resolution_note' => 'paystack_initialize_failed']);
+            $order->update(['status' => 'cancelled', 'resolution_note' => "{$provider}_initialize_failed"]);
 
             return response()->json(['message' => 'Le paiement est momentanément indisponible. Réessayez dans un instant.'], 502);
         }
 
         return response()->json([
             'data' => $this->present($order->load(['item:id,title,images', 'buyer:id,full_name,avatar_url', 'seller:id,full_name,avatar_url']), $buyer->id),
-            'authorization_url' => $transaction['authorization_url'],
+            'provider' => $provider,
+            // Paystack : page de paiement à ouvrir. FeexPay : null, le client valide sur son téléphone (push USSD)
+            'authorization_url' => $authorizationUrl,
+            'payment' => $payment ? [
+                'status' => 'pending',
+                'network' => $data['network'],
+                'network_label' => FeexPayService::NETWORKS[$data['network']],
+                'payment_url' => $payment['payment_url'],
+            ] : null,
             'reference' => $order->paystack_reference,
         ], 201);
+    }
+
+    /**
+     * Moyens de paiement réellement utilisables : activés (PAYMENT_PROVIDERS) ET configurés (clés présentes).
+     * Si aucun n'est configuré, on garde le premier activé : le checkout échoue alors proprement (502).
+     *
+     * @return list<string>
+     */
+    private function availableProviders(): array
+    {
+        $enabled = array_values(array_intersect(config('flipit.payment_providers'), ['paystack', 'feexpay'])) ?: ['paystack'];
+
+        $configured = array_values(array_filter($enabled, fn (string $p) => $p === 'feexpay'
+            ? FeexPayService::isConfigured()
+            : filled(config('services.paystack.secret_key'))));
+
+        return $configured ?: [$enabled[0]];
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function paymentMethods(): array
+    {
+        return array_map(fn (string $p) => $p === 'feexpay'
+            ? [
+                'provider' => 'feexpay', 'label' => 'Mobile Money',
+                'networks' => array_map(fn ($value, $label) => ['value' => $value, 'label' => $label], array_keys(FeexPayService::NETWORKS), array_values(FeexPayService::NETWORKS)),
+            ]
+            : ['provider' => 'paystack', 'label' => 'Carte ou Mobile Money'], $this->availableProviders());
     }
 
     public function index(Request $request): JsonResponse
@@ -112,12 +192,18 @@ class OrderController extends Controller
         return response()->json(['data' => $orders->map(fn (Order $o) => $this->present($o, $userId))->all()]);
     }
 
-    public function show(Request $request, Order $order): JsonResponse
+    public function show(Request $request, Order $order, OrderPayments $payments): JsonResponse
     {
         $userId = $request->user()->id;
 
         if (! in_array($userId, [$order->buyer_id, $order->seller_id], true)) {
             return response()->json(['message' => "Cette commande ne vous concerne pas."], 403);
+        }
+
+        // Paiement FeexPay en attente : on interroge FeexPay (au plus toutes les 5 s) sans attendre le webhook
+        if ($order->payment_provider === 'feexpay' && $order->status === 'pending_payment' && Cache::add("feexpay-reconcile:{$order->id}", 1, 5)) {
+            $payments->reconcileFeexPay($order);
+            $order->refresh();
         }
 
         return response()->json(['data' => $this->present($order->load(['item:id,title,images', 'buyer:id,full_name,avatar_url', 'seller:id,full_name,avatar_url']), $userId)]);
@@ -207,7 +293,7 @@ class OrderController extends Controller
 
         try {
             $settlement->refund($order, 'cancelled_by_seller', "Vente annulée par le vendeur : l'acheteur est remboursé.");
-        } catch (PaystackException $e) {
+        } catch (PaymentGatewayException $e) {
             Log::error('Remboursement (annulation vendeur) échoué', ['order_id' => $order->id, 'error' => $e->getMessage()]);
 
             return response()->json(['message' => 'Le remboursement est momentanément impossible. Réessayez dans un instant.'], 502);
@@ -294,6 +380,7 @@ class OrderController extends Controller
             'currency' => config('flipit.currency'),
             'list_price' => (int) round((float) $item->price),
             'negotiated' => $amounts['item_price'] < (int) round((float) $item->price),
+            'payment_methods' => $this->paymentMethods(),
         ]]);
     }
 
@@ -360,6 +447,7 @@ class OrderController extends Controller
             // Le PIN n'est visible que par l'acheteur, qui le remet au vendeur à la livraison
             'delivery_pin' => $isBuyer && in_array($order->status, ['pending_payment', 'paid_in_escrow', 'shipped', 'delivered', 'disputed'], true)
                 ? $order->delivery_pin : null,
+            'payment_provider' => $order->payment_provider,
             'paystack_reference' => $isBuyer ? $order->paystack_reference : null,
             'dispute_reason' => $order->dispute_reason,
             'resolution_note' => $order->resolution_note,

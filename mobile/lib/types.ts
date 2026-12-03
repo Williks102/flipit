@@ -153,6 +153,7 @@ export interface Order {
   currency: string;
   /** Visible par l'acheteur uniquement, tant que la commande n'est pas terminée. */
   delivery_pin: string | null;
+  payment_provider?: 'paystack' | 'feexpay';
   paystack_reference: string | null;
   /** Motif du litige ouvert par l'acheteur ou le vendeur. */
   dispute_reason: string | null;
@@ -172,6 +173,24 @@ export interface Quote {
   list_price: number;
   /** true quand le prix est celui d'une offre acceptée, inférieur au prix affiché. */
   negotiated: boolean;
+  /** Moyens de paiement proposés par le serveur (le premier est celui par défaut). */
+  payment_methods: PaymentMethod[];
+}
+
+export interface PaymentMethod {
+  provider: 'paystack' | 'feexpay';
+  label: string;
+  /** FeexPay : réseaux Mobile Money acceptés. */
+  networks?: { value: string; label: string }[];
+}
+
+export interface CheckoutResult {
+  data: Order;
+  provider: 'paystack' | 'feexpay';
+  /** Paystack : page de paiement à ouvrir. FeexPay : null (le client valide sur son téléphone). */
+  authorization_url: string | null;
+  payment: { status: 'pending'; network: string; network_label: string; payment_url: string | null } | null;
+  reference: string;
 }
 
 // ---------- Administration ----------

@@ -1,14 +1,14 @@
-import type { Order, Quote } from '@/lib/types';
+import type { CheckoutResult, Order, Quote } from '@/lib/types';
 import { api } from './api';
 
 export const ordersService = {
   quote: (itemId: string) => api<{ data: Quote }>('/orders/quote', { query: { item_id: itemId } }).then((r) => r.data),
 
-  /** Crée la commande et renvoie l'adresse de paiement Paystack. */
-  checkout: (itemId: string) =>
-    api<{ data: Order; authorization_url: string; reference: string }>('/orders/checkout', {
+  /** Crée la commande et lance le paiement : page Paystack, ou demande Mobile Money (FeexPay) sur le téléphone. */
+  checkout: (itemId: string, payment?: { provider: 'paystack' | 'feexpay'; network?: string; phone?: string }) =>
+    api<CheckoutResult>('/orders/checkout', {
       method: 'POST',
-      body: { item_id: itemId },
+      body: { item_id: itemId, ...(payment ?? {}) },
     }),
 
   list: (role?: 'buyer' | 'seller') => api<{ data: Order[] }>('/orders', { query: { role } }).then((r) => r.data),

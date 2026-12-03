@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Exceptions\PaystackException;
+use App\Exceptions\PaymentGatewayException;
 use App\Http\Controllers\Controller;
 use App\Models\AdminAuditLog;
 use App\Models\Order;
@@ -62,10 +62,10 @@ class OrderAdminController extends Controller
 
         try {
             $settlement->refund($order, "admin_refund: {$note}", 'Remboursement décidé par notre équipe : l\'acheteur est remboursé.');
-        } catch (PaystackException $e) {
+        } catch (PaymentGatewayException $e) {
             Log::error('Remboursement admin échoué', ['order_id' => $order->id, 'error' => $e->getMessage()]);
 
-            return response()->json(['message' => 'Paystack a refusé le remboursement. Rien n\'a été modifié, réessayez.'], 502);
+            return response()->json(['message' => 'Le prestataire de paiement a refusé le remboursement. Rien n\'a été modifié, réessayez.'], 502);
         } catch (ValidationException $e) {
             return response()->json(['message' => $e->validator->errors()->first()], 422);
         }
@@ -127,6 +127,7 @@ class OrderAdminController extends Controller
             'total_paid' => $order->total_paid,
             'currency' => config('flipit.currency'),
             'paystack_reference' => $order->paystack_reference,
+            'payment_provider' => $order->payment_provider,
             'dispute_reason' => $order->dispute_reason,
             'disputed_at' => $order->disputed_at,
             'resolution_note' => $order->resolution_note,

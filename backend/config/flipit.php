@@ -16,6 +16,12 @@ return [
     'currency' => 'XOF',
 
     /*
+    | Moyens de paiement proposés à l'acheteur (le premier est celui par défaut) : paystack, feexpay.
+    | Un moyen non configuré (clés absentes) est ignoré.
+    */
+    'payment_providers' => array_values(array_filter(array_map('trim', explode(',', (string) env('PAYMENT_PROVIDERS', 'paystack'))))),
+
+    /*
     | Code PIN de livraison : nombre d'essais erronés autorisés par commande avant blocage.
     */
     'pin_max_attempts' => 5,

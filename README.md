@@ -146,6 +146,27 @@ Chaque nouveau message, offre, réponse à une offre, paiement reçu ou décisio
 
 **Configuration (Firebase, gratuit)** : 1) console.firebase.google.com → créer un projet → ajouter une application Android de package `com.flipit.app` → télécharger `google-services.json` et le placer dans `mobile/` (il est ignoré par git ; l'application est reconstruite avec) ; 2) Paramètres du projet → Comptes de service → générer une clé privée (fichier JSON) → coller son contenu dans la variable Render `FIREBASE_CREDENTIALS` (jamais dans le dépôt). Sans ces deux éléments, l'application fonctionne normalement, sans notifications.
 
+## Paiement FeexPay (Mobile Money), à côté de Paystack
+
+Deux moyens de paiement coexistent ; `PAYMENT_PROVIDERS` (par défaut `paystack`, sur Render `paystack,feexpay`) liste ceux qui sont proposés, le premier étant celui par défaut. Un moyen dont les clés sont absentes est ignoré. L'écran de paiement propose le choix quand il y en a plusieurs.
+
+**Pourquoi FeexPay** : les webhooks Paystack sont uniques par compte, partagés ici avec d'autres projets. FeexPay se configure **par boutique** : une boutique dédiée à Flip'it a sa clé, son secret et son webhook.
+
+| Variable (Render, jamais dans le dépôt) | Rôle |
+|---|---|
+| `FEEXPAY_API_KEY` | Clé API de la boutique (`fp_...`) |
+| `FEEXPAY_SHOP_ID` | Identifiant de la boutique |
+| `FEEXPAY_WEBHOOK_SECRET` | Secret de signature des webhooks (tableau de bord → Webhooks) |
+| `FEEXPAY_WEBHOOK_SECRET_PREVIOUS` | Ancien secret, accepté le temps d'un renouvellement |
+
+**Tableau de bord FeexPay** : déclarer le webhook `https://<api>/api/webhooks/feexpay` avec tous les événements (`transaction.*`, `payout.*`) et activer la signature.
+
+**Flux** : `POST /api/orders/checkout` avec `{ item_id, provider: "feexpay", network: "mtn_ci|orange_ci|moov_ci|wave_ci", phone }` → le client reçoit un push USSD, valide avec son code secret, puis la commande passe en `paid_in_escrow`. La confirmation arrive par webhook **ou** par rapprochement quand l'acheteur ouvre la commande (`GET /api/orders/{id}`, toutes les 5 s au plus).
+
+**Sécurité** : signature HMAC-SHA256 de `timestamp.delivery_id.corps brut` en temps constant ; horodatage à ±5 min (anti-rejeu) ; chaque envoi (`x-feexpay-delivery-id`) n'est appliqué qu'une fois ; le corps du webhook n'est **jamais** cru sur parole : le statut et le montant sont relus chez FeexPay (`GET /api/transactions/public/single/status/{reference}`) avant de réserver l'article. Un montant inattendu ou un double paiement déclenche un remboursement.
+
+**Remboursement** : FeexPay n'a pas d'API de remboursement documentée ; l'acheteur est remboursé par un **transfert (payout)** vers le numéro qui a payé, avec le montant total payé (les frais du réseau de destination sont déduits par FeexPay). Les payouts exigent que l'**adresse IP sortante du serveur soit fixe et déclarée** à FeexPay (onglet « IP List » du tableau de bord) : sans cela, annulations et remboursements échouent proprement (502, rien n'est modifié). L'issue du transfert est suivie dans `orders.refund_status` (`payout.successful` / `payout.failed`) ; un échec est journalisé en `critical` pour un remboursement manuel.
+
 ## Retrait du portefeuille
 
 Le vendeur retire ses gains vers son Mobile Money depuis **Profil → Portefeuille → Retirer**. Le paiement est **manuel** : l'administrateur envoie l'argent depuis son compte Mobile Money puis le marque comme payé (aucun transfert automatique Paystack).

@@ -68,6 +68,8 @@ Route::middleware(['auth:sanctum', 'not.blocked'])->group(function () {
 
 // Webhook Paystack : pas de token, la signature HMAC-SHA512 fait foi
 Route::post('webhooks/paystack', [WebhookController::class, 'paystack'])->middleware('paystack.signature');
+// Webhook FeexPay : signature HMAC-SHA256 + horodatage, vérifiés avant toute logique
+Route::post('webhooks/feexpay', [WebhookController::class, 'feexpay'])->middleware('feexpay.signature');
 
 Route::middleware('auth:sanctum')->get('/user', fn (\Illuminate\Http\Request $request) => $request->user());
 

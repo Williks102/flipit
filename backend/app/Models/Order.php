@@ -17,6 +17,7 @@ class Order extends Model
         'item_id', 'buyer_id', 'seller_id', 'item_price', 'buyer_protection_fee', 'delivery_fee',
         'total_paid', 'status', 'delivery_pin', 'paystack_reference', 'completed_at',
         'pin_attempts', 'pin_locked_until', 'dispute_reason', 'disputed_at', 'resolution_note',
+        'payment_provider', 'feexpay_reference', 'payer_phone', 'payer_network', 'refund_reference', 'refund_status',
     ];
 
     /** Commandes dont l'argent est détenu par la plateforme et qui n'ont pas abouti : elles peuvent être remboursées. */
@@ -25,7 +26,7 @@ class Order extends Model
     /** Commandes en attente de remise : le vendeur peut saisir le PIN. */
     public const AWAITING_HANDOVER_STATUSES = ['paid_in_escrow', 'shipped', 'delivered'];
 
-    protected $hidden = ['delivery_pin', 'pin_attempts', 'pin_locked_until'];
+    protected $hidden = ['delivery_pin', 'pin_attempts', 'pin_locked_until', 'payer_phone'];
 
     protected function casts(): array
     {

@@ -28,6 +28,15 @@ services:
         sync: false
       - key: PAYSTACK_CALLBACK_URL
         sync: false
+      # Moyens de paiement proposés, séparés par des virgules (paystack, feexpay) ; le premier est celui par défaut
+      - key: PAYMENT_PROVIDERS
+        value: paystack,feexpay
+      - key: FEEXPAY_API_KEY
+        sync: false
+      - key: FEEXPAY_SHOP_ID
+        sync: false
+      - key: FEEXPAY_WEBHOOK_SECRET
+        sync: false
       - key: ADMIN_EMAIL
         sync: false
       - key: ADMIN_PASSWORD
