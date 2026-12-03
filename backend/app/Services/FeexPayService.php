@@ -182,7 +182,10 @@ class FeexPayService
         }
 
         if ($response->failed()) {
-            throw new FeexPayException('FeexPay a refusé la requête : '.($response->json('message') ?? $response->status()));
+            $message = $response->json('message');
+            $message = is_array($message) ? implode(' ; ', array_map('strval', $message)) : (string) $message;
+
+            throw new FeexPayException("FeexPay a refusé la requête (HTTP {$response->status()}) : ".($message !== '' ? $message : 'sans détail'));
         }
 
         return $response->json() ?? [];

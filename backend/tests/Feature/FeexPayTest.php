@@ -153,6 +153,19 @@ class FeexPayTest extends TestCase
         $this->assertSame('available', $item->fresh()->status);
     }
 
+    public function test_the_logged_error_names_the_http_status(): void
+    {
+        Http::fake([self::BASE.'/*' => Http::response(['message' => 'Unauthorized'], 401)]);
+        \Illuminate\Support\Facades\Log::spy();
+        $buyer = User::factory()->create();
+
+        $this->checkout($buyer, $this->item())->assertStatus(502);
+
+        \Illuminate\Support\Facades\Log::shouldHaveReceived('error')
+            ->withArgs(fn ($message, $context = []) => str_contains($context['error'] ?? '', 'HTTP 401') && str_contains($context['error'], 'Unauthorized'))
+            ->once();
+    }
+
     public function test_quote_lists_the_available_payment_methods(): void
     {
         $buyer = User::factory()->create();
