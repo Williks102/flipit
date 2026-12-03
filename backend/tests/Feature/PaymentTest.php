@@ -692,6 +692,26 @@ class PaymentTest extends TestCase
         $this->assertSame('0.00', $seller->fresh()->wallet_balance);
     }
 
+    public function test_the_buyer_pin_is_hidden_once_handover_is_suspended_or_refunded(): void
+    {
+        $this->fakePaystackOk();
+        $buyer = User::factory()->create();
+        $item = $this->item();
+        $order = $this->paidOrder($item, $buyer);
+        $seller = User::find($item->seller_id);
+
+        $this->actingAs($buyer)->getJson("/api/orders/{$order->id}")->assertJsonPath('data.delivery_pin', '4821');
+
+        $this->actingAs($seller)->postJson("/api/orders/{$order->id}/cancel", ['reason' => 'Plus disponible'])->assertOk();
+        $this->actingAs($buyer)->getJson("/api/orders/{$order->id}")->assertJsonPath('data.delivery_pin', null);
+
+        $order->update(['status' => 'disputed']);
+        $this->actingAs($buyer)->getJson("/api/orders/{$order->id}")->assertJsonPath('data.delivery_pin', null);
+
+        $order->update(['status' => 'refunded']);
+        $this->actingAs($buyer)->getJson("/api/orders/{$order->id}")->assertJsonPath('data.delivery_pin', null);
+    }
+
     public function test_only_the_seller_can_request_a_cancellation(): void
     {
         $this->fakePaystackOk();
