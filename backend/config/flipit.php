@@ -16,6 +16,12 @@ return [
     'currency' => 'XOF',
 
     /*
+    | Moyens de paiement proposés à l'acheteur (le premier est celui par défaut) : paystack, feexpay.
+    | Un moyen non configuré (clés absentes) est ignoré.
+    */
+    'payment_providers' => array_values(array_filter(array_map('trim', explode(',', (string) env('PAYMENT_PROVIDERS', 'paystack'))))),
+
+    /*
     | Code PIN de livraison : nombre d'essais erronés autorisés par commande avant blocage.
     */
     'pin_max_attempts' => 5,
@@ -36,6 +42,9 @@ return [
         'name' => env('ADMIN_NAME', "Administrateur Flip'it"),
         'phone' => env('ADMIN_PHONE', '+2250000000000'),
     ],
+
+    /* Retrait minimum du portefeuille vendeur, en XOF. */
+    'min_withdrawal' => (int) env('MIN_WITHDRAWAL', 1000),
 
     /* Une commande payée non remise depuis ce nombre de jours est signalée à l'administrateur. */
     'stuck_order_days' => (int) env('STUCK_ORDER_DAYS', 3),

@@ -76,6 +76,8 @@ export const AUDIT_LABELS: Record<string, string> = {
   'order.unlock_pin': 'PIN débloqué',
   'user.block': 'Compte suspendu',
   'user.unblock': 'Compte réactivé',
+  'withdrawal.pay': 'Retrait payé',
+  'withdrawal.reject': 'Retrait refusé',
   'item.create': 'Article créé',
   'item.update': 'Article modifié',
   'item.remove': 'Article retiré',
@@ -85,3 +87,10 @@ export const AUDIT_LABELS: Record<string, string> = {
   'category.create': 'Catégorie créée',
   'category.update': 'Catégorie modifiée',
 };
+
+export const WITHDRAWAL_STATUS = {
+  requested: { label: 'En attente', tone: 'warning' },
+  paid: { label: 'Envoyé', tone: 'success' },
+  rejected: { label: 'Refusé', tone: 'neutral' },
+  cancelled: { label: 'Annulé', tone: 'neutral' },
+} as const;

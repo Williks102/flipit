@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ConversationController;
 use App\Http\Controllers\DeviceController;
+use App\Http\Controllers\WithdrawalController;
 use App\Http\Controllers\ExploreController;
 use App\Http\Controllers\FeedController;
 use App\Http\Controllers\ItemController;
@@ -28,6 +29,9 @@ Route::prefix('auth')->group(function () {
 Route::middleware(['auth:sanctum', 'not.blocked'])->group(function () {
     Route::post('devices', [DeviceController::class, 'store'])->middleware('throttle:30,1');
     Route::delete('devices', [DeviceController::class, 'destroy']);
+    Route::get('withdrawals', [WithdrawalController::class, 'index']);
+    Route::post('withdrawals', [WithdrawalController::class, 'store'])->middleware('throttle:10,1');
+    Route::post('withdrawals/{withdrawal}/cancel', [WithdrawalController::class, 'cancel'])->whereUuid('withdrawal')->middleware('throttle:10,1');
     Route::get('explore', [ExploreController::class, 'index']);
     Route::get('feed', [FeedController::class, 'index']);
 
@@ -64,6 +68,8 @@ Route::middleware(['auth:sanctum', 'not.blocked'])->group(function () {
 
 // Webhook Paystack : pas de token, la signature HMAC-SHA512 fait foi
 Route::post('webhooks/paystack', [WebhookController::class, 'paystack'])->middleware('paystack.signature');
+// Webhook FeexPay : signature HMAC-SHA256 + horodatage, vérifiés avant toute logique
+Route::post('webhooks/feexpay', [WebhookController::class, 'feexpay'])->middleware('feexpay.signature');
 
 Route::middleware('auth:sanctum')->get('/user', fn (\Illuminate\Http\Request $request) => $request->user());
 
@@ -95,6 +101,10 @@ Route::middleware(['auth:sanctum', 'not.blocked', 'admin'])->prefix('admin')->gr
     Route::get('categories', [Admin\CategoryAdminController::class, 'index']);
     Route::post('categories', [Admin\CategoryAdminController::class, 'store']);
     Route::patch('categories/{category}', [Admin\CategoryAdminController::class, 'update'])->whereNumber('category');
+
+    Route::get('withdrawals', [Admin\WithdrawalAdminController::class, 'index']);
+    Route::post('withdrawals/{withdrawal}/pay', [Admin\WithdrawalAdminController::class, 'pay'])->whereUuid('withdrawal');
+    Route::post('withdrawals/{withdrawal}/reject', [Admin\WithdrawalAdminController::class, 'reject'])->whereUuid('withdrawal');
 
     Route::get('audit', [Admin\AuditController::class, 'index']);
 });

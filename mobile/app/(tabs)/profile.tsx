@@ -43,11 +43,21 @@ export default function ProfileScreen() {
           </View>
         </View>
 
-        <View className="gap-1 rounded-2xl bg-navy p-4">
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Portefeuille : ${formatPrice(user.wallet_balance)}. Retirer mes gains`}
+          onPress={() => router.push('/wallet')}
+          className="gap-1 rounded-2xl bg-navy p-4 active:opacity-90">
           <Text className="text-sm text-white/70">Solde du portefeuille</Text>
           <Text className="text-3xl font-extrabold text-white">{formatPrice(user.wallet_balance)}</Text>
-          <Text className="text-xs text-white/60">Crédité à chaque vente confirmée par code PIN.</Text>
-        </View>
+          <View className="flex-row items-center justify-between">
+            <Text className="text-xs text-white/60">Crédité à chaque vente confirmée par code PIN.</Text>
+            <View className="flex-row items-center gap-1">
+              <Text className="text-sm font-semibold text-white">Retirer</Text>
+              <Ionicons name="chevron-forward" size={16} color="#fff" />
+            </View>
+          </View>
+        </Pressable>
 
         <View className="overflow-hidden rounded-2xl border border-line">
           <MenuRow icon="add-circle-outline" label="Vendre un article" onPress={() => router.push('/sell')} />

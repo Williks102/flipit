@@ -153,6 +153,7 @@ export interface Order {
   currency: string;
   /** Visible par l'acheteur uniquement, tant que la commande n'est pas terminée. */
   delivery_pin: string | null;
+  payment_provider?: 'paystack' | 'feexpay';
   paystack_reference: string | null;
   /** Motif du litige ouvert par l'acheteur ou le vendeur. */
   dispute_reason: string | null;
@@ -172,6 +173,24 @@ export interface Quote {
   list_price: number;
   /** true quand le prix est celui d'une offre acceptée, inférieur au prix affiché. */
   negotiated: boolean;
+  /** Moyens de paiement proposés par le serveur (le premier est celui par défaut). */
+  payment_methods: PaymentMethod[];
+}
+
+export interface PaymentMethod {
+  provider: 'paystack' | 'feexpay';
+  label: string;
+  /** FeexPay : réseaux Mobile Money acceptés. */
+  networks?: { value: string; label: string }[];
+}
+
+export interface CheckoutResult {
+  data: Order;
+  provider: 'paystack' | 'feexpay';
+  /** Paystack : page de paiement à ouvrir. FeexPay : null (le client valide sur son téléphone). */
+  authorization_url: string | null;
+  payment: { status: 'pending'; network: string; network_label: string; payment_url: string | null } | null;
+  reference: string;
 }
 
 // ---------- Administration ----------
@@ -181,7 +200,7 @@ export interface AdminStats {
   items: { available: number; reserved: number; sold: number };
   orders: Record<OrderStatus, number>;
   money: { currency: string; in_escrow: number; sales_volume: number; platform_fees: number; sellers_wallets: number };
-  attention: { disputed_orders: number; stuck_orders: number; stuck_after_days: number };
+  attention: { disputed_orders: number; stuck_orders: number; pending_withdrawals: number; stuck_after_days: number };
 }
 
 export interface AdminParty {
@@ -276,4 +295,29 @@ export interface AuditEntry {
 export interface Page<T> {
   data: T[];
   meta: { current_page: number; last_page: number; total: number };
+}
+
+export type WithdrawalStatus = 'requested' | 'paid' | 'rejected' | 'cancelled';
+
+export interface Withdrawal {
+  id: string;
+  amount: string;
+  currency: string;
+  method: string;
+  method_label: string;
+  phone: string;
+  status: WithdrawalStatus;
+  reference: string | null;
+  note: string | null;
+  created_at: string;
+  processed_at: string | null;
+}
+
+export interface WithdrawalsResponse {
+  data: Withdrawal[];
+  meta: { balance: string; min_withdrawal: number; currency: string; methods: { value: string; label: string }[] };
+}
+
+export interface AdminWithdrawal extends Withdrawal {
+  user: { id: string; full_name: string; email: string; phone: string } | null;
 }

@@ -50,4 +50,19 @@ return [
         'callback_url' => env('PAYSTACK_CALLBACK_URL'),
     ],
 
+    /*
+    | FeexPay (Mobile Money : MTN, Orange, Moov, Wave). Clé API, identifiant de boutique et secret de webhook :
+    | uniquement dans l'environnement (jamais dans le dépôt). webhook_secret_previous sert pendant le
+    | renouvellement du secret : les deux sont acceptés.
+    */
+    'feexpay' => [
+        'api_key' => env('FEEXPAY_API_KEY'),
+        'shop_id' => env('FEEXPAY_SHOP_ID'),
+        'base_url' => env('FEEXPAY_BASE_URL', 'https://api-v2.feexpay.me'),
+        'webhook_secret' => env('FEEXPAY_WEBHOOK_SECRET'),
+        'webhook_secret_previous' => env('FEEXPAY_WEBHOOK_SECRET_PREVIOUS'),
+        // Tolérance sur l'horodatage du webhook (anti-rejeu), en secondes
+        'webhook_tolerance' => (int) env('FEEXPAY_WEBHOOK_TOLERANCE', 300),
+    ],
+
 ];

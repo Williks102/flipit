@@ -11,6 +11,7 @@ import { colors } from '@/lib/theme';
 
 const MENU = [
   { icon: 'receipt-outline', label: 'Commandes', path: '/admin/orders' },
+  { icon: 'cash-outline', label: 'Retraits vendeurs', path: '/admin/withdrawals' },
   { icon: 'people-outline', label: 'Utilisateurs', path: '/admin/users' },
   { icon: 'pricetags-outline', label: 'Articles', path: '/admin/items' },
   { icon: 'images-outline', label: 'Collections Explore', path: '/admin/collections' },
@@ -25,7 +26,7 @@ export default function AdminDashboard() {
   if (isError || !data) return <ErrorState message={error?.message ?? 'Impossible de charger les chiffres.'} onRetry={() => void refetch()} />;
 
   const cur = data.money.currency;
-  const needsAttention = data.attention.disputed_orders + data.attention.stuck_orders > 0;
+  const needsAttention = data.attention.disputed_orders + data.attention.stuck_orders + data.attention.pending_withdrawals > 0;
 
   return (
     <ScrollView
@@ -45,11 +46,14 @@ export default function AdminDashboard() {
               tone="alert"
               onPress={() => router.push({ pathname: '/admin/orders', params: { filter: 'attention' } })}
             />
+            {data.attention.pending_withdrawals > 0 ? (
+              <StatCard label="Retraits à payer" value={data.attention.pending_withdrawals} tone="alert" onPress={() => router.push('/admin/withdrawals')} />
+            ) : null}
           </View>
         ) : (
           <View className="flex-row items-center gap-3 rounded-2xl bg-green-50 p-4">
             <Ionicons name="checkmark-circle" size={22} color={colors.success} />
-            <Text className="flex-1 text-sm text-green-800">Rien à traiter : aucun litige, aucune commande bloquée.</Text>
+            <Text className="flex-1 text-sm text-green-800">Rien à traiter : aucun litige, commande bloquée ni retrait.</Text>
           </View>
         )}
       </View>

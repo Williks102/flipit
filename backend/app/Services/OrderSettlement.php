@@ -2,7 +2,7 @@
 
 namespace App\Services;
 
-use App\Exceptions\PaystackException;
+use App\Exceptions\PaymentGatewayException;
 use App\Models\Conversation;
 use App\Models\Item;
 use App\Models\Order;
@@ -19,7 +19,7 @@ use Illuminate\Validation\ValidationException;
  */
 class OrderSettlement
 {
-    public function __construct(private readonly PaystackService $paystack) {}
+    public function __construct(private readonly OrderPayments $payments) {}
 
     /**
      * Termine la vente. Doit être appelé sur une commande déjà verrouillée (lockForUpdate) dans une transaction.
@@ -60,7 +60,7 @@ class OrderSettlement
     /**
      * Rembourse l'acheteur et remet l'article en vente.
      *
-     * @throws PaystackException si Paystack refuse : rien n'est alors modifié
+     * @throws PaymentGatewayException si le prestataire de paiement refuse : rien n'est alors modifié
      * @throws ValidationException si la commande n'est plus remboursable
      */
     public function refund(Order $order, string $note, string $announcement = "La commande est annulée : l'acheteur est remboursé."): Order
@@ -72,10 +72,10 @@ class OrderSettlement
                 throw ValidationException::withMessages(['order' => ["Cette commande n'est plus en attente de règlement."]]);
             }
 
-            // D'abord Paystack : si le remboursement échoue, la transaction est annulée et rien ne change
-            $this->paystack->refund($locked->paystack_reference);
+            // D'abord le prestataire : si le remboursement échoue, la transaction est annulée et rien ne change
+            $attributes = $this->payments->refundPayment($locked);
 
-            $locked->update(['status' => 'refunded', 'resolution_note' => $note]);
+            $locked->update($attributes + ['status' => 'refunded', 'resolution_note' => $note]);
             Item::whereKey($locked->item_id)->lockForUpdate()->update(['status' => 'available']);
             $this->say($locked, $announcement);
 

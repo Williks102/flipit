@@ -3,9 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Exceptions\PaystackException;
-use App\Models\Conversation;
-use App\Models\Item;
+use App\Models\FeexPayDelivery;
 use App\Models\Order;
+use App\Services\OrderPayments;
 use App\Services\PaystackService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -24,7 +24,7 @@ class WebhookController extends Controller
     /** Préfixe des références créées par Flip'it : on ne rembourse jamais un paiement étranger au service. */
     public const REFERENCE_PREFIX = 'flip-';
 
-    public function paystack(Request $request, PaystackService $paystack): JsonResponse
+    public function paystack(Request $request, PaystackService $paystack, OrderPayments $payments): JsonResponse
     {
         if ($request->input('event') !== 'charge.success') {
             return response()->json(['received' => true]);
@@ -34,7 +34,7 @@ class WebhookController extends Controller
         $amount = (int) $request->input('data.amount');
         $currency = (string) $request->input('data.currency');
 
-        $outcome = DB::transaction(function () use ($reference, $amount, $currency) {
+        $outcome = DB::transaction(function () use ($reference, $amount, $currency, $payments) {
             $order = Order::query()->where('paystack_reference', $reference)->lockForUpdate()->first();
 
             if (! $order) {
@@ -70,18 +70,7 @@ class WebhookController extends Controller
                 return ['refund' => 'amount_mismatch', 'order' => $order];
             }
 
-            $item = Item::query()->whereKey($order->item_id)->lockForUpdate()->first();
-
-            if ($item && $item->status === 'available') {
-                $order->update(['status' => 'paid_in_escrow']);
-                $item->update(['status' => 'reserved']);
-                $this->notifySeller($order);
-
-                return ['paid' => true];
-            }
-
-            // Un autre acheteur a déjà payé cet article : celui-ci doit être remboursé
-            return ['refund' => 'duplicate_payment', 'order' => $order];
+            return $payments->markPaidLocked($order);
         });
 
         if (isset($outcome['refund'])) {
@@ -104,19 +93,50 @@ class WebhookController extends Controller
         return response()->json(['received' => true]);
     }
 
-    /** Notifie le vendeur dans la conversation de l'article. */
-    private function notifySeller(Order $order): void
+    /**
+     * Webhook FeexPay. La signature (HMAC-SHA256) et la fraîcheur de l'horodatage sont vérifiées par le middleware
+     * `feexpay.signature`. Le corps du webhook n'est jamais cru sur parole : l'état réel de la transaction est relu
+     * chez FeexPay avant tout effet. Chaque envoi (x-feexpay-delivery-id) n'est appliqué qu'une fois ; un échec
+     * côté serveur renvoie 5xx pour que FeexPay réessaie avec le même identifiant.
+     */
+    public function feexpay(Request $request, OrderPayments $payments): JsonResponse
     {
-        $conversation = Conversation::firstOrCreate(
-            ['item_id' => $order->item_id, 'buyer_id' => $order->buyer_id],
-            ['seller_id' => $order->seller_id, 'last_message_at' => now()],
-        );
+        $deliveryId = (string) $request->header('x-feexpay-delivery-id');
 
-        $conversation->messages()->create([
-            'sender_id' => $order->buyer_id,
-            'type' => 'system',
-            'content' => "Paiement reçu : l'article est réservé. Remettez-le à l'acheteur et saisissez le code PIN qu'il vous donne pour recevoir votre paiement.",
-        ]);
-        $conversation->update(['last_message_at' => now()]);
+        if (FeexPayDelivery::query()->whereKey($deliveryId)->exists()) {
+            return response()->json(['received' => true, 'duplicate' => true]);
+        }
+
+        $event = (string) ($request->header('x-feexpay-event') ?: $request->input('event'));
+        $reference = (string) ($request->input('reference') ?: $request->input('data.reference'));
+
+        $failed = false;
+
+        if ($reference !== '' && in_array($event, ['transaction.successful', 'transaction.failed'], true)) {
+            $order = Order::query()->where('feexpay_reference', $reference)->first();
+
+            if (! $order) {
+                Log::warning('Webhook FeexPay : référence inconnue', ['reference' => $reference]);
+            } else {
+                // 'unverifiable' et 'refund_failed' : FeexPay doit rejouer l'envoi
+                $failed = in_array($payments->reconcileFeexPay($order), ['unverifiable', 'refund_failed'], true);
+            }
+        } elseif ($reference !== '' && in_array($event, ['payout.successful', 'payout.failed'], true)) {
+            $status = $event === 'payout.successful' ? 'successful' : 'failed';
+            $updated = Order::query()->where('refund_reference', $reference)->update(['refund_status' => $status]);
+
+            if ($status === 'failed') {
+                // L'acheteur n'a pas reçu son remboursement : à traiter à la main
+                Log::critical('Remboursement FeexPay échoué : transférer manuellement', ['reference' => $reference, 'orders' => $updated]);
+            }
+        }
+
+        if ($failed) {
+            return response()->json(['message' => 'Traitement à réessayer.'], 503);
+        }
+
+        FeexPayDelivery::query()->insertOrIgnore(['delivery_id' => $deliveryId, 'event' => substr($event, 0, 40), 'created_at' => now()]);
+
+        return response()->json(['received' => true]);
     }
 }

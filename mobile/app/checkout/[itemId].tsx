@@ -7,9 +7,12 @@ import { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 
 import { AmountRows } from '@/components/orders/AmountRows';
+import { ChipSelect } from '@/components/sell/ChipSelect';
 import { Button } from '@/components/ui/Button';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { LoadingView } from '@/components/ui/LoadingView';
+import { TextField } from '@/components/ui/TextField';
+import { useAuth } from '@/hooks/useAuth';
 import { ORDERS_KEY } from '@/hooks/useOrders';
 import { useItem } from '@/hooks/useItem';
 import { formatPrice } from '@/lib/format';
@@ -34,8 +37,13 @@ export default function CheckoutScreen() {
     gcTime: 0,
     retry: false,
   });
+  const { user } = useAuth();
   const [paying, setPaying] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [provider, setProvider] = useState<'paystack' | 'feexpay' | null>(null);
+  const [network, setNetwork] = useState<string | null>(null);
+  const [phone, setPhone] = useState(user?.phone ?? '');
+  const [phoneError, setPhoneError] = useState<string | undefined>();
 
   if (item.isLoading || quote.isLoading) return <LoadingView />;
 
@@ -51,19 +59,31 @@ export default function CheckoutScreen() {
 
   const q = quote.data;
   const product = item.data;
+  const methods = q.payment_methods ?? [];
+  const selected = provider ?? methods[0]?.provider ?? 'paystack';
+  const feexpay = methods.find((m) => m.provider === 'feexpay');
+  const usesFeexpay = selected === 'feexpay';
 
   async function pay() {
-    setPaying(true);
     setError(null);
+    setPhoneError(undefined);
+    if (usesFeexpay) {
+      if (!network) return setError('Choisissez votre réseau Mobile Money.');
+      if (phone.replace(/\D/g, '').length < 10) return setPhoneError('Indiquez le numéro qui paiera (10 chiffres).');
+    }
+
+    setPaying(true);
     try {
-      const { data: order, authorization_url: url } = await ordersService.checkout(itemId);
+      const result = await ordersService.checkout(itemId, methods.length > 0 ? { provider: selected, ...(usesFeexpay ? { network: network as string, phone } : {}) } : undefined);
       void queryClient.invalidateQueries({ queryKey: ORDERS_KEY });
-      // La page de paiement Paystack s'ouvre dans le navigateur du téléphone ; au retour, l'écran de la
-      // commande interroge le serveur jusqu'à la confirmation du paiement par le webhook.
-      await WebBrowser.openBrowserAsync(url);
-      router.replace({ pathname: '/orders/[id]', params: { id: order.id } });
+      // Paystack : la page de paiement s'ouvre dans le navigateur ; FeexPay : le client valide sur son téléphone
+      // (push USSD). Dans les deux cas, l'écran de la commande interroge le serveur jusqu'à la confirmation.
+      if (result.authorization_url) await WebBrowser.openBrowserAsync(result.authorization_url);
+      else if (result.payment?.payment_url) await WebBrowser.openBrowserAsync(result.payment.payment_url);
+      router.replace({ pathname: '/orders/[id]', params: { id: result.data.id } });
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Paiement impossible. Réessayez.');
+      if (e instanceof ApiError && e.fieldError('phone')) setPhoneError(e.fieldError('phone'));
+      else setError(e instanceof ApiError ? e.message : 'Paiement impossible. Réessayez.');
       setPaying(false);
     }
   }
@@ -102,6 +122,33 @@ export default function CheckoutScreen() {
           ]}
         />
 
+        {methods.length > 1 ? (
+          <ChipSelect
+            label="Payer avec"
+            options={methods.map((m) => ({ value: m.provider, label: m.label }))}
+            value={selected}
+            onChange={setProvider}
+          />
+        ) : null}
+
+        {usesFeexpay && feexpay ? (
+          <View className="gap-4 rounded-2xl border border-line p-4">
+            <ChipSelect label="Votre réseau" options={feexpay.networks ?? []} value={network} onChange={setNetwork} />
+            <TextField
+              label="Numéro qui paie"
+              value={phone}
+              onChangeText={(text) => {
+                setPhone(text);
+                setPhoneError(undefined);
+              }}
+              keyboardType="phone-pad"
+              placeholder="07 00 00 00 00"
+              error={phoneError}
+            />
+            <Text className="text-xs leading-5 text-muted">Vous recevrez une demande de confirmation sur ce numéro : validez-la avec votre code secret.</Text>
+          </View>
+        ) : null}
+
         <View className="gap-3 rounded-2xl border border-line p-4">
           <View className="flex-row items-start gap-3">
             <Ionicons name="shield-checkmark" size={22} color={colors.navy} />
@@ -111,7 +158,9 @@ export default function CheckoutScreen() {
           </View>
           <View className="flex-row items-start gap-3">
             <Ionicons name="phone-portrait-outline" size={22} color={colors.navy} />
-            <Text className="flex-1 text-sm leading-5 text-ink">Paiement par Mobile Money ou carte, sur la page sécurisée de Paystack.</Text>
+            <Text className="flex-1 text-sm leading-5 text-ink">
+              {usesFeexpay ? 'Paiement par Mobile Money, validé sur votre téléphone.' : 'Paiement par Mobile Money ou carte, sur la page sécurisée de Paystack.'}
+            </Text>
           </View>
         </View>
 
