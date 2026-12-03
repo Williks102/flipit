@@ -84,6 +84,8 @@ Sur une commande payée, un encadré « Un problème ? » propose : **Demander l
 
 ### Administration
 
+**Barre dédiée** : un compte administrateur arrive sur son tableau de bord et a sa propre barre d'onglets, à la place de Swipe/Explore/Favoris/Messages : **Tableau de bord**, **Litiges** (pastille = litiges ouverts), **Remboursements** (demandes d'annulation, remboursements échoués, historique ; pastille = à traiter), **Retraits** (pastille = retraits à payer) et **Profil**. Les tuiles du tableau de bord et les notifications ouvrent l'onglet concerné ; les pastilles se rafraîchissent chaque minute. Les autres sections (utilisateurs, articles, collections, catégories, journal) restent dans le menu du tableau de bord.
+
 Ligne **Administration** du Profil, visible du seul administrateur (les autres sont renvoyés au Profil). Sections : tableau de bord (litiges, commandes bloquées, argent en séquestre), commandes (rembourser l'acheteur, refuser une demande d'annulation, voir les remboursements FeexPay échoués, valider la vente et payer le vendeur, débloquer le PIN), utilisateurs (suspendre/réactiver), articles (créer, modifier même vendu, retirer avec raison), collections Explore (créer, masquer, modifier, supprimer), catégories, journal des décisions. Chaque décision grave passe par une feuille qui exige une raison.
 
 ### Paiement : choix du moyen
