@@ -6,6 +6,7 @@ use App\Exceptions\FeexPayException;
 use App\Models\Order;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
@@ -149,19 +150,54 @@ class FeexPayService
         }
         $this->assertNetwork($order->payer_network);
 
-        $data = $this->request('post', "/api/payouts/public/{$order->payer_network}", [
-            'amount' => (int) round((float) $order->total_paid),
-            'phoneNumber' => $order->payer_phone,
-            'shop' => config('services.feexpay.shop_id'),
-            'motif' => 'Remboursement Flip\'it',
-            'callback_info' => ['order_id' => $order->id],
-        ]);
+        $amount = (int) round((float) $order->total_paid);
+
+        try {
+            $data = $this->request('post', "/api/payouts/public/{$order->payer_network}", [
+                'amount' => $amount,
+                'phoneNumber' => $order->payer_phone,
+                'shop' => config('services.feexpay.shop_id'),
+                'motif' => 'Remboursement Flip\'it',
+                'callback_info' => ['order_id' => $order->id],
+            ]);
+        } catch (FeexPayException $e) {
+            if (stripos($e->getMessage(), 'low balance') !== false) {
+                $this->logBalanceAfterLowBalance($order, $amount);
+            }
+
+            throw $e;
+        }
 
         if (blank($data['reference'] ?? null)) {
             throw new FeexPayException('Réponse FeexPay inattendue pour le remboursement.');
         }
 
         return (string) $data['reference'];
+    }
+
+    /** Solde de la boutique tel que l'API le voit (corps brut de la réponse). */
+    public function balance(): array
+    {
+        return $this->request('get', '/api/balance/public/getByShop/'.config('services.feexpay.shop_id'));
+    }
+
+    /**
+     * FeexPay refuse un transfert pour « Low Balance » alors que le tableau de bord montre parfois assez d'argent :
+     * on journalise le solde que l'API voit pour comprendre l'écart (jamais bloquant, jamais de secret).
+     */
+    private function logBalanceAfterLowBalance(Order $order, int $amount): void
+    {
+        try {
+            $balance = json_encode($this->balance(), JSON_UNESCAPED_UNICODE);
+        } catch (Throwable $e) {
+            $balance = 'illisible : '.$e->getMessage();
+        }
+
+        Log::warning('Remboursement FeexPay : solde insuffisant', [
+            'order_id' => $order->id,
+            'requested_amount' => $amount,
+            'api_balance' => mb_substr((string) $balance, 0, 400),
+        ]);
     }
 
     private function assertNetwork(string $network): void

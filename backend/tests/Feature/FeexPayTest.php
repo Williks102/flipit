@@ -382,6 +382,26 @@ class FeexPayTest extends TestCase
         $this->assertSame('reserved', $item->fresh()->status);
     }
 
+    public function test_a_low_balance_refusal_logs_the_balance_seen_by_the_api(): void
+    {
+        Http::fake([
+            self::BASE.'/api/payouts/*' => Http::response(['status' => 'FAILED', 'message' => 'Low Balance'], 400),
+            self::BASE.'/api/balance/public/getByShop/*' => Http::response(['balance' => 2500, 'payoutBalance' => 0]),
+        ]);
+        \Illuminate\Support\Facades\Log::spy();
+        $item = $this->item();
+        $order = $this->feexpayOrder($item, User::factory()->create(), ['status' => 'paid_in_escrow']);
+        $item->update(['status' => 'reserved']);
+        $admin = User::factory()->create(['is_admin' => true]);
+
+        $this->actingAs($admin)->postJson("/api/admin/orders/{$order->id}/refund", ['note' => 'Test solde'])->assertStatus(502);
+
+        \Illuminate\Support\Facades\Log::shouldHaveReceived('warning')->withArgs(fn ($message, $context) => $message === 'Remboursement FeexPay : solde insuffisant'
+            && $context['requested_amount'] === 10800
+            && str_contains($context['api_balance'], 'payoutBalance'))->once();
+        $this->assertSame('paid_in_escrow', $order->fresh()->status);
+    }
+
     public function test_the_transfer_outcome_is_recorded_from_payout_webhooks(): void
     {
         $order = $this->feexpayOrder($this->item(), User::factory()->create(), [
