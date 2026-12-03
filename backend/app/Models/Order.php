@@ -18,6 +18,7 @@ class Order extends Model
         'total_paid', 'status', 'delivery_pin', 'paystack_reference', 'completed_at',
         'pin_attempts', 'pin_locked_until', 'dispute_reason', 'disputed_at', 'resolution_note',
         'payment_provider', 'feexpay_reference', 'payer_phone', 'payer_network', 'refund_reference', 'refund_status',
+        'cancellation_requested_at', 'cancellation_reason',
     ];
 
     /** Commandes dont l'argent est détenu par la plateforme et qui n'ont pas abouti : elles peuvent être remboursées. */
@@ -38,6 +39,7 @@ class Order extends Model
             'completed_at' => 'datetime',
             'pin_locked_until' => 'datetime',
             'disputed_at' => 'datetime',
+            'cancellation_requested_at' => 'datetime',
         ];
     }
 

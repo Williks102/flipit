@@ -80,6 +80,7 @@ Route::middleware(['auth:sanctum', 'not.blocked', 'admin'])->prefix('admin')->gr
     Route::get('orders', [Admin\OrderAdminController::class, 'index']);
     Route::get('orders/{order}', [Admin\OrderAdminController::class, 'show'])->whereUuid('order');
     Route::post('orders/{order}/refund', [Admin\OrderAdminController::class, 'refund'])->whereUuid('order');
+    Route::post('orders/{order}/decline-cancellation', [Admin\OrderAdminController::class, 'declineCancellation'])->whereUuid('order');
     Route::post('orders/{order}/release', [Admin\OrderAdminController::class, 'release'])->whereUuid('order');
     Route::post('orders/{order}/unlock-pin', [Admin\OrderAdminController::class, 'unlockPin'])->whereUuid('order');
 

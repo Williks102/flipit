@@ -158,6 +158,9 @@ export interface Order {
   /** Motif du litige ouvert par l'acheteur ou le vendeur. */
   dispute_reason: string | null;
   resolution_note: string | null;
+  /** Demande d'annulation du vendeur, en attente de la décision de l'équipe. */
+  cancellation_requested_at: string | null;
+  cancellation_reason: string | null;
   created_at: string;
   completed_at: string | null;
 }
@@ -200,7 +203,7 @@ export interface AdminStats {
   items: { available: number; reserved: number; sold: number };
   orders: Record<OrderStatus, number>;
   money: { currency: string; in_escrow: number; sales_volume: number; platform_fees: number; sellers_wallets: number };
-  attention: { disputed_orders: number; stuck_orders: number; pending_withdrawals: number; stuck_after_days: number };
+  attention: { disputed_orders: number; stuck_orders: number; cancellation_requests: number; failed_refunds: number; pending_withdrawals: number; stuck_after_days: number };
 }
 
 export interface AdminParty {
@@ -225,6 +228,10 @@ export interface AdminOrder {
   dispute_reason: string | null;
   disputed_at: string | null;
   resolution_note: string | null;
+  cancellation_requested_at: string | null;
+  cancellation_reason: string | null;
+  /** Issue du transfert de remboursement FeexPay : pending, successful ou failed. */
+  refund_status: 'pending' | 'successful' | 'failed' | null;
   pin_locked: boolean;
   created_at: string;
   completed_at: string | null;

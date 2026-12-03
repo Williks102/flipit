@@ -21,6 +21,8 @@ class OrderAdminController extends Controller
         $params = $request->validate([
             'status' => ['sometimes', Rule::in(['pending_payment', 'paid_in_escrow', 'shipped', 'delivered', 'completed', 'disputed', 'refunded', 'cancelled'])],
             'attention' => ['sometimes', 'boolean'],
+            'cancellation' => ['sometimes', 'boolean'],
+            'refund_failed' => ['sometimes', 'boolean'],
             'q' => ['sometimes', 'string', 'max:100'],
         ]);
 
@@ -31,7 +33,11 @@ class OrderAdminController extends Controller
             ->when($params['status'] ?? null, fn ($q, $status) => $q->where('status', $status), fn ($q) => $q->where('status', '!=', 'cancelled'))
             ->when($request->boolean('attention'), fn ($q) => $q->where(fn ($w) => $w
                 ->where('status', 'disputed')
-                ->orWhere(fn ($s) => $s->where('status', 'paid_in_escrow')->where('created_at', '<', $stuckSince))))
+                ->orWhere(fn ($s) => $s->where('status', 'paid_in_escrow')->where('created_at', '<', $stuckSince))
+                ->orWhere(fn ($s) => $s->whereNotNull('cancellation_requested_at')->whereIn('status', Order::AWAITING_HANDOVER_STATUSES))
+                ->orWhere('refund_status', 'failed')))
+            ->when($request->boolean('cancellation'), fn ($q) => $q->whereNotNull('cancellation_requested_at')->whereIn('status', Order::AWAITING_HANDOVER_STATUSES))
+            ->when($request->boolean('refund_failed'), fn ($q) => $q->where('refund_status', 'failed'))
             ->when($params['q'] ?? null, function ($q, $term) {
                 $like = '%'.str_replace(['%', '_'], ['\\%', '\\_'], $term).'%';
                 $q->where(fn ($w) => $w
@@ -40,7 +46,7 @@ class OrderAdminController extends Controller
                     ->orWhereHas('buyer', fn ($u) => $u->where('full_name', 'ilike', $like)->orWhere('email', 'ilike', $like))
                     ->orWhereHas('seller', fn ($u) => $u->where('full_name', 'ilike', $like)->orWhere('email', 'ilike', $like)));
             })
-            ->orderByRaw("CASE status WHEN 'disputed' THEN 0 WHEN 'paid_in_escrow' THEN 1 ELSE 2 END")
+            ->orderByRaw("CASE WHEN refund_status = 'failed' THEN 0 WHEN status = 'disputed' THEN 1 WHEN cancellation_requested_at IS NOT NULL AND status IN ('paid_in_escrow','shipped','delivered') THEN 2 WHEN status = 'paid_in_escrow' THEN 3 ELSE 4 END")
             ->latest('created_at')
             ->paginate(20);
 
@@ -71,6 +77,22 @@ class OrderAdminController extends Controller
         }
 
         AdminAuditLog::record($request->user(), 'order.refund', 'order', $order->id, ['note' => $note, 'amount' => $order->total_paid]);
+
+        return $this->show($order->fresh());
+    }
+
+    /** Refuse la demande d'annulation du vendeur : la commande est dégelée et la vente continue. */
+    public function declineCancellation(Request $request, Order $order, OrderSettlement $settlement): JsonResponse
+    {
+        $note = $this->note($request);
+
+        try {
+            $settlement->declineCancellation($order, $note);
+        } catch (ValidationException $e) {
+            return response()->json(['message' => $e->validator->errors()->first()], 422);
+        }
+
+        AdminAuditLog::record($request->user(), 'order.decline_cancellation', 'order', $order->id, ['note' => $note]);
 
         return $this->show($order->fresh());
     }
@@ -131,6 +153,9 @@ class OrderAdminController extends Controller
             'dispute_reason' => $order->dispute_reason,
             'disputed_at' => $order->disputed_at,
             'resolution_note' => $order->resolution_note,
+            'cancellation_requested_at' => $order->cancellation_requested_at,
+            'cancellation_reason' => $order->cancellation_reason,
+            'refund_status' => $order->refund_status,
             'pin_locked' => (bool) ($order->pin_locked_until && $order->pin_locked_until->isFuture()),
             'created_at' => $order->created_at,
             'completed_at' => $order->completed_at,

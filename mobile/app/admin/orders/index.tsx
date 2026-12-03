@@ -16,6 +16,8 @@ import { adminService } from '@/services/admin';
 const FILTERS = [
   { value: 'attention', label: 'À traiter' },
   { value: 'disputed', label: 'Litiges' },
+  { value: 'cancellation', label: 'Annulations' },
+  { value: 'refund_failed', label: 'Remb. échoués' },
   { value: 'paid_in_escrow', label: 'Payées' },
   { value: 'completed', label: 'Terminées' },
   { value: 'refunded', label: 'Remboursées' },
@@ -32,7 +34,7 @@ export default function AdminOrdersScreen() {
   const filters = { filter, q };
   const list = usePagedList<AdminOrder>(
     'orders',
-    (page) => adminService.orders({ page, q: q || undefined, ...(filter === 'attention' ? { attention: 1 } : filter === 'all' ? {} : { status: filter }) }),
+    (page) => adminService.orders({ page, q: q || undefined, ...(filter === 'attention' ? { attention: 1 } : filter === 'cancellation' ? { cancellation: 1 } : filter === 'refund_failed' ? { refund_failed: 1 } : filter === 'all' ? {} : { status: filter }) }),
     filters,
   );
 
@@ -72,7 +74,7 @@ function OrderRow({ order }: { order: AdminOrder }) {
       accessibilityRole="button"
       accessibilityLabel={`Commande ${order.item.title}, ${status.label}`}
       onPress={() => router.push({ pathname: '/admin/orders/[id]', params: { id: order.id } })}
-      className={`gap-1.5 rounded-2xl border bg-white p-3 active:bg-surface ${order.status === 'disputed' ? 'border-amber-400' : 'border-line'}`}>
+      className={`gap-1.5 rounded-2xl border bg-white p-3 active:bg-surface ${order.status === 'disputed' || order.cancellation_requested_at || order.refund_status === 'failed' ? 'border-amber-400' : 'border-line'}`}>
       <View className="flex-row items-start justify-between gap-2">
         <Text className="flex-1 text-base font-semibold text-ink" numberOfLines={1}>
           {order.item.title}
@@ -84,6 +86,8 @@ function OrderRow({ order }: { order: AdminOrder }) {
       </Text>
       <View className="flex-row flex-wrap items-center gap-2">
         <Badge text={status.label} tone={status.tone} />
+        {order.cancellation_requested_at && ['paid_in_escrow', 'shipped', 'delivered'].includes(order.status) ? <Badge text="Annulation demandée" tone="warning" /> : null}
+        {order.refund_status === 'failed' ? <Badge text="Remboursement échoué" tone="warning" /> : null}
         {order.is_stuck ? <Badge text="Bloquée" tone="warning" /> : null}
         {order.pin_locked ? <Badge text="PIN verrouillé" tone="warning" /> : null}
       </View>

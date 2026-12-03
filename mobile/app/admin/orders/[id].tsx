@@ -23,7 +23,7 @@ export default function AdminOrderScreen() {
   const { data: order, isLoading, isError, error, refetch } = useAdminOrder(id);
   const queryClient = useQueryClient();
   const toast = useToast();
-  const [sheet, setSheet] = useState<'refund' | 'release' | null>(null);
+  const [sheet, setSheet] = useState<'refund' | 'release' | 'decline' | null>(null);
   const [unlocking, setUnlocking] = useState(false);
 
   if (isLoading) return <LoadingView />;
@@ -63,6 +63,20 @@ export default function AdminOrderScreen() {
         </View>
       ) : null}
 
+      {order.cancellation_requested_at && settleable && order.status !== 'disputed' ? (
+        <View className="gap-1 rounded-2xl border border-amber-300 bg-amber-50 p-4" accessibilityRole="alert">
+          <Text className="text-sm font-bold text-amber-800">Annulation demandée par le vendeur · {formatDateTime(order.cancellation_requested_at)}</Text>
+          <Text className="text-base leading-6 text-ink">{order.cancellation_reason}</Text>
+        </View>
+      ) : null}
+
+      {order.refund_status === 'failed' ? (
+        <View className="gap-1 rounded-2xl border border-red-300 bg-red-50 p-4" accessibilityRole="alert">
+          <Text className="text-sm font-bold text-red-800">Remboursement échoué</Text>
+          <Text className="text-base leading-6 text-ink">Le transfert FeexPay vers l’acheteur n’a pas abouti : envoyez {formatPrice(order.total_paid, order.currency)} à {order.buyer?.full_name ?? 'l’acheteur'} par Mobile Money ({order.buyer?.phone ?? 'numéro inconnu'}).</Text>
+        </View>
+      ) : null}
+
       <Party title="Acheteur" party={order.buyer} />
       <Party title="Vendeur" party={order.seller} />
 
@@ -89,6 +103,9 @@ export default function AdminOrderScreen() {
             L’argent est en séquestre. Choisissez qui doit le recevoir : la décision est définitive et enregistrée dans le journal.
           </Text>
           <Button title="Rembourser l’acheteur" variant="danger" icon="return-up-back" onPress={() => setSheet('refund')} />
+          {order.cancellation_requested_at && order.status !== 'disputed' ? (
+            <Button title="Refuser l’annulation" variant="secondary" icon="close-circle-outline" onPress={() => setSheet('decline')} />
+          ) : null}
           <Button title="Valider la vente et payer le vendeur" icon="checkmark-circle-outline" onPress={() => setSheet('release')} />
         </View>
       ) : null}
@@ -121,6 +138,15 @@ export default function AdminOrderScreen() {
         reasonLabel="Raison de la décision"
         onClose={() => setSheet(null)}
         onSubmit={async (note) => applied(await adminService.refundOrder(order.id, note), 'Acheteur remboursé')}
+      />
+      <ReasonSheet
+        visible={sheet === 'decline'}
+        title="Refuser l’annulation ?"
+        message="La vente continue : la remise est de nouveau possible. Le vendeur et l’acheteur en seront informés avec votre motif."
+        confirmLabel="Refuser"
+        reasonLabel="Motif communiqué aux deux parties"
+        onClose={() => setSheet(null)}
+        onSubmit={async (note) => applied(await adminService.declineCancellation(order.id, note), 'Demande refusée')}
       />
       <ReasonSheet
         visible={sheet === 'release'}

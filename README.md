@@ -123,7 +123,7 @@ Règles : seul l'acheteur fait une offre, strictement inférieure au prix, une s
 | GET | `/api/orders` | Mes commandes (`?role=buyer` ou `?role=seller`) |
 | GET | `/api/orders/{id}` | Détail ; le code PIN n'est visible que par l'acheteur |
 | POST | `/api/orders/{id}/confirm-delivery` | `{ "pin": "1234" }` : le **vendeur** saisit le PIN donné par l'acheteur à la remise |
-| POST | `/api/orders/{id}/cancel` | Le **vendeur** annule une vente payée : l'acheteur est remboursé, l'article redevient disponible |
+| POST | `/api/orders/{id}/cancel` | `{ reason }` : le **vendeur** *demande* l'annulation d'une vente payée. Rien n'est remboursé : la commande est gelée (PIN refusé), les admins sont notifiés, seul l'admin rembourse ou refuse |
 | POST | `/api/orders/{id}/dispute` | `{ "reason" }` : acheteur ou vendeur signale un problème, la remise est suspendue |
 | POST | `/api/webhooks/paystack` | Webhook Paystack (sans token, signature HMAC-SHA512 obligatoire) |
 
@@ -188,7 +188,7 @@ Le solde ne peut jamais être négatif (contrainte `CHECK` + verrou `lockForUpda
 
 Le compte administrateur est créé (ou promu) à chaque déploiement par `AdminSeeder` à partir de `ADMIN_EMAIL` et `ADMIN_PASSWORD` (12 caractères minimum), à renseigner dans Render ; ne jamais les écrire dans le dépôt. L'écran **Administration** apparaît alors dans le Profil de l'application, uniquement pour ce compte.
 
-Routes `/api/admin/*` (`auth:sanctum` + rôle admin ; un compte suspendu ne peut plus se connecter) : `stats`, `orders` (liste filtrable, détail, `refund`, `release`, `unlock-pin`), `users` (recherche, `block`, `unblock`), `items` (liste, détail, création au nom de l'administrateur, modification de tout article, retrait), `collections` et `categories` (gestion d'Explore), `audit`. Toute décision exige une raison et est inscrite dans le journal. Un remboursement passe d'abord par Paystack ; la commande n'est marquée remboursée qu'une fois Paystack d'accord. Les commandes payées non remises depuis `stuck_order_days` (3) jours sont signalées « à traiter ».
+Routes `/api/admin/*` (`auth:sanctum` + rôle admin ; un compte suspendu ne peut plus se connecter) : `stats`, `orders` (liste filtrable dont `cancellation=1` et `refund_failed=1`, détail, `refund`, `decline-cancellation`, `release`, `unlock-pin`), `users` (recherche, `block`, `unblock`), `items` (liste, détail, création au nom de l'administrateur, modification de tout article, retrait), `collections` et `categories` (gestion d'Explore), `audit`. Toute décision exige une raison et est inscrite dans le journal. Un remboursement passe d'abord par Paystack ; la commande n'est marquée remboursée qu'une fois Paystack d'accord. **Seul l'administrateur rembourse** : le vendeur demande l'annulation (motif obligatoire, commande gelée) et l'admin tranche : `refund` (rembourse) ou `decline-cancellation` (dégèle, motif communiqué aux deux parties). Les remboursements automatiques du serveur (montant erroné, double paiement) restent inchangés. Les demandes d'annulation et les remboursements FeexPay échoués apparaissent dans « À traiter » et déclenchent une notification aux admins. Les commandes payées non remises depuis `stuck_order_days` (3) jours sont signalées « à traiter ».
 
 ## Données de démonstration
 

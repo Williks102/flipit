@@ -15,8 +15,9 @@ export const ordersService = {
 
   get: (id: string, signal?: AbortSignal) => api<{ data: Order }>(`/orders/${id}`, { signal }).then((r) => r.data),
 
-  /** Le vendeur renonce à la vente : l'acheteur est remboursé, l'article est de nouveau en vente. */
-  cancel: (id: string) => api<{ data: Order }>(`/orders/${id}/cancel`, { method: 'POST' }).then((r) => r.data),
+  /** Le vendeur demande l'annulation : la commande est gelée, seule l'équipe rembourse ou refuse. */
+  cancel: (id: string, reason: string) =>
+    api<{ data: Order }>(`/orders/${id}/cancel`, { method: 'POST', body: { reason } }).then((r) => r.data),
 
   /** Signale un problème : la remise est suspendue jusqu'à la décision de l'équipe. */
   dispute: (id: string, reason: string) =>
