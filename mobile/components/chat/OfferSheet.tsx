@@ -3,7 +3,7 @@ import { KeyboardAvoidingView, Modal, Platform, Pressable, Text, View } from 're
 
 import { Button } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/TextField';
-import { formatPrice, suggestedOffers } from '@/lib/format';
+import { formatPrice, suggestedOffers, suggestedOffersBetween } from '@/lib/format';
 import { ApiError } from '@/services/api';
 
 interface OfferSheetProps {
@@ -11,13 +11,19 @@ interface OfferSheetProps {
   itemTitle: string;
   price: string;
   currency?: string;
+  /** Offre de l'autre partie à dépasser (vendeur) : le montant doit être strictement supérieur. */
+  floor?: number;
+  /** Offre de l'autre partie à rester en dessous (acheteur face à une offre du vendeur), par défaut le prix demandé. */
+  ceiling?: number;
+  /** Rappel affiché sous le titre, ex. « Offre de l'acheteur : 6 000 FCFA ». */
+  hint?: string;
   onClose: () => void;
   /** Envoie l'offre ; peut lever une ApiError dont le message est affiché dans la fenêtre. */
   onSubmit: (amount: number) => Promise<void>;
 }
 
 /** Fenêtre « Faire une offre » : montant libre ou suggestions, validé avant l'envoi. */
-export function OfferSheet({ visible, itemTitle, price, currency = 'XOF', onClose, onSubmit }: OfferSheetProps) {
+export function OfferSheet({ visible, itemTitle, price, currency = 'XOF', floor, ceiling, hint, onClose, onSubmit }: OfferSheetProps) {
   const [value, setValue] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -31,7 +37,8 @@ export function OfferSheet({ visible, itemTitle, price, currency = 'XOF', onClos
   }, [visible]);
 
   const asking = Number(price);
-  const suggestions = suggestedOffers(price);
+  const max = Math.min(asking, ceiling ?? asking);
+  const suggestions = (floor !== undefined ? suggestedOffersBetween(floor, max) : suggestedOffers(price)).filter((amount) => amount < max);
 
   async function submit() {
     const amount = Number(value.replace(/\s/g, ''));
@@ -39,8 +46,14 @@ export function OfferSheet({ visible, itemTitle, price, currency = 'XOF', onClos
       setError('Saisissez un montant valide.');
       return;
     }
-    if (amount >= asking) {
-      setError(`L’offre doit être inférieure au prix demandé (${formatPrice(price, currency)}).`);
+    if (amount >= max) {
+      setError(ceiling !== undefined && ceiling < asking
+        ? `Votre offre doit être inférieure à celle du vendeur (${formatPrice(ceiling, currency)}).`
+        : `L’offre doit être inférieure au prix demandé (${formatPrice(price, currency)}).`);
+      return;
+    }
+    if (floor !== undefined && amount <= floor) {
+      setError(`Votre offre doit dépasser celle de l’acheteur (${formatPrice(floor, currency)}).`);
       return;
     }
     setLoading(true);
@@ -63,6 +76,7 @@ export function OfferSheet({ visible, itemTitle, price, currency = 'XOF', onClos
             <Text className="text-sm text-muted" numberOfLines={2}>
               {itemTitle} · prix demandé {formatPrice(price, currency)}
             </Text>
+            {hint ? <Text className="text-sm font-semibold text-navy">{hint}</Text> : null}
           </View>
 
           {suggestions.length > 0 ? (

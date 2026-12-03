@@ -77,7 +77,17 @@ export default function ChatScreen() {
   const { item, other_user: other, role } = conversation;
   const isBuyer = role === 'buyer';
   const hasPendingOffer = chat.messages.some((m) => m.type === 'offer' && m.offer_status === 'pending');
-  const canMakeOffer = isBuyer && item.status === 'available' && !hasPendingOffer;
+  // Dernière offre échangée : elle décide qui peut en refaire une (une offre remplace celle en attente de l'autre partie)
+  const lastOffer = [...chat.messages].reverse().find((m) => m.type === 'offer');
+  const lastIsMine = lastOffer?.sender_id === user?.id;
+  const canMakeOffer =
+    item.status === 'available' &&
+    (isBuyer
+      ? !(lastOffer?.offer_status === 'pending' && lastIsMine)
+      : !!lastOffer && !lastIsMine && (lastOffer.offer_status === 'pending' || lastOffer.offer_status === 'rejected'));
+  // Plancher/plafond de la nouvelle offre : le vendeur doit dépasser l'offre de l'acheteur, l'acheteur rester sous celle du vendeur
+  const offerFloor = !isBuyer && lastOffer ? Number(lastOffer.offer_amount ?? 0) : undefined;
+  const offerCeiling = isBuyer && lastOffer && !lastIsMine && lastOffer.offer_status === 'pending' ? Number(lastOffer.offer_amount ?? 0) : undefined;
   // Dernière offre acceptée : l'acheteur peut acheter à ce prix (le serveur l'applique au paiement)
   const acceptedOffer = [...chat.messages].reverse().find((m) => m.type === 'offer' && m.offer_status === 'accepted');
   // Une offre acceptée n'est valable que 24 h après la réponse du vendeur : au-delà, le prix affiché s'applique
@@ -141,7 +151,7 @@ export default function ChatScreen() {
           keyExtractor={(message) => message.id}
           contentContainerClassName="py-3"
           renderItem={({ item: message }) => (
-            <MessageBubble message={message} mine={message.sender_id === user?.id} canRespondToOffer={!isBuyer} onRespond={answer} />
+            <MessageBubble message={message} mine={message.sender_id === user?.id} canRespondToOffer={message.sender_id !== user?.id} responderLabel={isBuyer ? 'du vendeur' : 'de l’acheteur'} onRespond={answer} />
           )}
           ListFooterComponent={
             chat.messages.length === 0 ? (
@@ -202,6 +212,15 @@ export default function ChatScreen() {
         itemTitle={item.title}
         price={item.price}
         currency={item.currency}
+        floor={offerFloor}
+        ceiling={offerCeiling}
+        hint={
+          offerFloor !== undefined
+            ? `Offre de l’acheteur : ${formatPrice(offerFloor, item.currency)}`
+            : offerCeiling !== undefined
+              ? `Offre du vendeur : ${formatPrice(offerCeiling, item.currency)}`
+              : undefined
+        }
         onClose={() => setOfferOpen(false)}
         onSubmit={async (amount) => {
           await chat.send({ type: 'offer', offer_amount: amount });

@@ -94,7 +94,7 @@ export interface FeedFilters {
 }
 
 export type MessageType = 'text' | 'offer' | 'system';
-export type OfferStatus = 'pending' | 'accepted' | 'rejected';
+export type OfferStatus = 'pending' | 'accepted' | 'rejected' | 'replaced';
 
 export interface ChatMessage {
   id: string;

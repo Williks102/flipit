@@ -38,6 +38,13 @@ export function suggestedOffers(price: string | number): number[] {
     .filter((amount, index, all) => amount < base && all.indexOf(amount) === index);
 }
 
+/** Offres possibles du vendeur : entre l'offre de l'acheteur et le prix demandé (milieu, puis environ un quart et trois quarts). */
+export function suggestedOffersBetween(floor: number, ceiling: number): number[] {
+  return [0.5, 0.25, 0.75]
+    .map((ratio) => Math.round((floor + (ceiling - floor) * ratio) / 100) * 100)
+    .filter((amount, index, all) => amount > floor && amount < ceiling && all.indexOf(amount) === index);
+}
+
 export const ORDER_STATUS: Record<string, { label: string; tone: 'success' | 'warning' | 'neutral' | 'brand' }> = {
   pending_payment: { label: 'Paiement en attente', tone: 'warning' },
   paid_in_escrow: { label: 'Payée · à remettre', tone: 'brand' },

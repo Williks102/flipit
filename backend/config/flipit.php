@@ -31,6 +31,8 @@ return [
     | Une offre acceptée n'est valable que ce nombre d'heures après l'acceptation.
     */
     'offer_validity_hours' => (int) env('OFFER_VALIDITY_HOURS', 24),
+    // Nombre maximal d'offres échangées (acheteur + vendeur) dans une conversation : 3 allers-retours
+    'offer_max_per_conversation' => (int) env('OFFER_MAX_PER_CONVERSATION', 6),
 
     /*
     | Compte administrateur créé par AdminSeeder au démarrage. Le mot de passe vient UNIQUEMENT de

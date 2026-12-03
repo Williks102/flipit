@@ -113,7 +113,7 @@ Toutes ces routes exigent un token. Seuls l'acheteur et le vendeur d'une convers
 | POST | `/api/conversations/{id}/read` | Marque la conversation comme lue |
 | PATCH | `/api/messages/{id}/offer` | Le vendeur répond `{ "status": "accepted" \| "rejected" }` |
 
-Règles : seul l'acheteur fait une offre, strictement inférieure au prix, une seule offre en attente à la fois, et uniquement tant que l'article est disponible. Les messages `system` sont créés par le serveur (réponse à une offre, paiement reçu).
+Règles : l'acheteur ouvre la négociation (offre strictement inférieure au prix) ; le vendeur peut répondre par **sa propre offre**, comprise entre celle de l'acheteur et le prix ; l'acheteur peut à son tour en refaire une, plus basse que celle du vendeur. Une nouvelle offre remplace l'offre en attente de l'autre partie (statut `replaced`). C'est l'autre partie qui accepte ou refuse (`PATCH /api/messages/{id}/offer`). Une seule offre en attente par auteur, 6 offres au maximum par conversation (3 allers-retours, `OFFER_MAX_PER_CONVERSATION`), et uniquement tant que l'article est disponible. L'offre acceptée, de l'un ou de l'autre, devient le prix de la commande pendant 24 h. Les messages `system` sont créés par le serveur (réponse à une offre, paiement reçu).
 
 ## Paiement et séquestre (Paystack)
 
