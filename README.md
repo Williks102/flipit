@@ -159,6 +159,8 @@ Deux moyens de paiement coexistent ; `PAYMENT_PROVIDERS` (par défaut `paystack`
 | `FEEXPAY_WEBHOOK_SECRET` | Secret de signature des webhooks (tableau de bord → Webhooks) |
 | `FEEXPAY_WEBHOOK_SECRET_PREVIOUS` | Ancien secret, accepté le temps d'un renouvellement |
 
+**Sandbox (tests sans argent réel)** : la sandbox est un environnement **séparé**, avec son propre compte sur `https://sandbox-app.feexpay.me`, sa clé API (préfixe `test_key_`) et sa boutique. Il faut alors mettre `FEEXPAY_BASE_URL=https://sandbox-api.feexpay.me` en plus de la clé et de l'identifiant de boutique sandbox ; une clé sandbox envoyée à l'API de production répond `401 Unauthorized`, et inversement. Le résultat d'un paiement dépend des **2 derniers chiffres du numéro** : `00` réussit tout de suite, `05` passe par « en attente » puis réussit, `06` par « en attente » puis échoue, `01` échoue (solde insuffisant), `02` renvoie 503 ; tout autre numéro est refusé (`INVALID_SANDBOX_TEST_NUMBER`). Pour passer en production : clé live, boutique live, et retirer `FEEXPAY_BASE_URL`.
+
 **Tableau de bord FeexPay** : déclarer le webhook `https://<api>/api/webhooks/feexpay` avec tous les événements (`transaction.*`, `payout.*`) et activer la signature.
 
 **Flux** : `POST /api/orders/checkout` avec `{ item_id, provider: "feexpay", network: "mtn_ci|orange_ci|moov_ci|wave_ci", phone }` → le client reçoit un push USSD, valide avec son code secret, puis la commande passe en `paid_in_escrow`. La confirmation arrive par webhook **ou** par rapprochement quand l'acheteur ouvre la commande (`GET /api/orders/{id}`, toutes les 5 s au plus).
