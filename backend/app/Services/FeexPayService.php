@@ -22,6 +22,9 @@ class FeexPayService
         'wave_ci' => 'Wave',
     ];
 
+    /** Réseaux dont le paiement redirige vers une page (lien de paiement) et exige return_url / cancel_url. */
+    public const REDIRECT_NETWORKS = ['wave_ci', 'orange_ci'];
+
     public static function isConfigured(): bool
     {
         return filled(config('services.feexpay.api_key')) && filled(config('services.feexpay.shop_id'));
@@ -88,12 +91,21 @@ class FeexPayService
     {
         $this->assertNetwork($network);
 
-        $data = $this->request('post', "/api/transactions/public/requesttopay/{$network}", [
+        $body = [
             'shop' => config('services.feexpay.shop_id'),
             'amount' => (int) round((float) $order->total_paid),
             'phoneNumber' => $phone,
             'description' => 'Flip\'it '.$order->id,
-        ]);
+        ];
+
+        // Wave et Orange passent par une page de paiement : FeexPay exige alors les adresses de retour
+        if (in_array($network, self::REDIRECT_NETWORKS, true)) {
+            $returnUrl = config('services.feexpay.return_url') ?: url('/payment/return');
+            $body['return_url'] = $returnUrl;
+            $body['cancel_url'] = $returnUrl;
+        }
+
+        $data = $this->request('post', "/api/transactions/public/requesttopay/{$network}", $body);
 
         if (blank($data['reference'] ?? null)) {
             throw new FeexPayException('Réponse FeexPay inattendue.');

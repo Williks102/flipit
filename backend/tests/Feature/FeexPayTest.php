@@ -116,6 +116,19 @@ class FeexPayTest extends TestCase
             && $r->hasHeader('Authorization', 'Bearer fp_test_key'));
     }
 
+    public function test_wave_and_orange_payments_send_return_urls_but_mtn_and_moov_do_not(): void
+    {
+        Http::fake([self::BASE.'/api/transactions/public/requesttopay/*' => fn () => Http::response(['reference' => (string) Str::uuid(), 'status' => 'PENDING'])]);
+        $buyer = User::factory()->create();
+
+        foreach (['wave_ci' => true, 'orange_ci' => true, 'mtn_ci' => false, 'moov_ci' => false] as $network => $expected) {
+            $this->checkout($buyer, $this->item(), ['network' => $network])->assertCreated();
+
+            Http::assertSent(fn (HttpRequest $r) => str_ends_with($r->url(), "/requesttopay/{$network}")
+                && (isset($r['return_url']) && isset($r['cancel_url']) && str_starts_with($r['return_url'], 'http')) === $expected);
+        }
+    }
+
     public function test_the_buyer_phone_number_is_never_exposed(): void
     {
         $this->fakeRequestToPay();

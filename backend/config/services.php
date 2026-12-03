@@ -59,6 +59,8 @@ return [
         'api_key' => trim((string) env('FEEXPAY_API_KEY')),
         'shop_id' => trim((string) env('FEEXPAY_SHOP_ID')),
         'base_url' => env('FEEXPAY_BASE_URL', 'https://api-v2.feexpay.me'),
+        // Page vers laquelle Wave et Orange renvoient l'acheteur (par défaut : /payment/return de l'API)
+        'return_url' => env('FEEXPAY_RETURN_URL'),
         'webhook_secret' => trim((string) env('FEEXPAY_WEBHOOK_SECRET')),
         'webhook_secret_previous' => trim((string) env('FEEXPAY_WEBHOOK_SECRET_PREVIOUS')),
         // Tolérance sur l'horodatage du webhook (anti-rejeu), en secondes
