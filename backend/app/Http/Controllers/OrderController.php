@@ -9,8 +9,10 @@ use App\Models\Message;
 use App\Models\Order;
 use App\Services\FeexPayService;
 use App\Services\OrderPayments;
+use App\Models\User;
 use App\Services\OrderSettlement;
 use App\Services\PaystackService;
+use App\Services\PushNotifier;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -239,6 +241,10 @@ class OrderController extends Controller
                 return ['error' => ["Cette commande n'est pas en attente de remise.", 422]];
             }
 
+            if ($locked->cancellation_requested_at) {
+                return ['error' => ["Une demande d'annulation est en cours d'examen : la remise est suspendue.", 422]];
+            }
+
             // Verrouillée après trop d'essais : même le bon code est refusé jusqu'à la fin du blocage
             if ($locked->pin_locked_until && $locked->pin_locked_until->isFuture()) {
                 return ['locked' => max(1, (int) ceil(now()->diffInSeconds($locked->pin_locked_until, false) / 60))];
@@ -280,26 +286,33 @@ class OrderController extends Controller
     }
 
     /**
-     * Le vendeur renonce à la vente : l'acheteur est remboursé et l'article est de nouveau en vente.
-     * Possible tant que la remise n'a pas eu lieu.
+     * Le vendeur demande l'annulation d'une commande payée et pas encore remise. Il ne rembourse jamais lui-même :
+     * la commande est gelée et notre équipe tranche (remboursement ou refus).
      */
     public function cancel(Request $request, Order $order, OrderSettlement $settlement): JsonResponse
     {
+        $data = $request->validate(['reason' => ['required', 'string', 'min:5', 'max:300']], [
+            'reason.required' => "Indiquez la raison de l'annulation.",
+            'reason.min' => "Indiquez la raison de l'annulation (5 caractères minimum).",
+            'reason.max' => 'Le message est trop long (300 caractères maximum).',
+        ]);
+
         $user = $request->user();
 
         if ($order->seller_id !== $user->id) {
-            return response()->json(['message' => 'Seul le vendeur peut annuler la vente.'], 403);
+            return response()->json(['message' => "Seul le vendeur peut demander l'annulation de la vente."], 403);
         }
 
         try {
-            $settlement->refund($order, 'cancelled_by_seller', "Vente annulée par le vendeur : l'acheteur est remboursé.");
-        } catch (PaymentGatewayException $e) {
-            Log::error('Remboursement (annulation vendeur) échoué', ['order_id' => $order->id, 'error' => $e->getMessage()]);
-
-            return response()->json(['message' => 'Le remboursement est momentanément impossible. Réessayez dans un instant.'], 502);
+            $settlement->requestCancellation($order, $data['reason']);
         } catch (ValidationException $e) {
             return response()->json(['message' => $e->validator->errors()->first()], 422);
         }
+
+        // Les administrateurs sont prévenus : c'est à eux de trancher
+        User::where('is_admin', true)->pluck('id')->each(fn ($id) => app(PushNotifier::class)->dispatchTo(
+            $id, "Flip'it • Annulation demandée", "Un vendeur demande l'annulation d'une vente payée.", ['screen' => 'admin_cancellations'],
+        ));
 
         return response()->json(['data' => $this->present($this->withRelations($order->fresh()), $user->id)]);
     }
@@ -451,6 +464,8 @@ class OrderController extends Controller
             'paystack_reference' => $isBuyer ? $order->paystack_reference : null,
             'dispute_reason' => $order->dispute_reason,
             'resolution_note' => $order->resolution_note,
+            'cancellation_requested_at' => $order->cancellation_requested_at,
+            'cancellation_reason' => $order->cancellation_reason,
             'created_at' => $order->created_at,
             'completed_at' => $order->completed_at,
         ];

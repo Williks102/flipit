@@ -210,6 +210,47 @@ class AdminTest extends TestCase
         $this->assertDatabaseHas('admin_audit_logs', ['admin_id' => $admin->id, 'action' => 'order.refund', 'target_id' => $order->id]);
     }
 
+    public function test_admin_decides_on_a_seller_cancellation_request(): void
+    {
+        $this->fakePaystack();
+        $requested = ['cancellation_requested_at' => now(), 'cancellation_reason' => "L'article est cassé"];
+        $toRefund = $this->order('paid_in_escrow', $requested);
+        $toDecline = $this->order('paid_in_escrow', $requested);
+        $this->order('paid_in_escrow');
+        $admin = $this->admin();
+
+        $stats = $this->actingAs($admin)->getJson('/api/admin/stats')->json('data');
+        $this->assertSame(2, $stats['attention']['cancellation_requests']);
+
+        $list = $this->actingAs($admin)->getJson('/api/admin/orders?cancellation=1')->assertOk()->json('data');
+        $this->assertCount(2, $list);
+        $this->assertSame("L'article est cassé", $list[0]['cancellation_reason']);
+
+        $this->actingAs($admin)->postJson("/api/admin/orders/{$toDecline->id}/decline-cancellation", [])->assertUnprocessable();
+        $this->actingAs($admin)->postJson("/api/admin/orders/{$toDecline->id}/decline-cancellation", ['note' => 'Aucune preuve'])
+            ->assertOk()->assertJsonPath('data.cancellation_requested_at', null);
+        $this->assertSame('paid_in_escrow', $toDecline->fresh()->status);
+        $this->assertDatabaseHas('admin_audit_logs', ['action' => 'order.decline_cancellation', 'target_id' => $toDecline->id]);
+        $this->actingAs($admin)->postJson("/api/admin/orders/{$toDecline->id}/decline-cancellation", ['note' => 'Encore'])->assertUnprocessable();
+
+        $this->actingAs($admin)->postJson("/api/admin/orders/{$toRefund->id}/refund", ['note' => 'Demande justifiée'])
+            ->assertOk()->assertJsonPath('data.status', 'refunded');
+        $this->assertSame(0, $this->actingAs($admin)->getJson('/api/admin/stats')->json('data.attention.cancellation_requests'));
+    }
+
+    public function test_failed_refunds_are_surfaced_to_the_admin(): void
+    {
+        $failed = $this->order('refunded', ['payment_provider' => 'feexpay', 'refund_reference' => 'payout-9', 'refund_status' => 'failed']);
+        $this->order('refunded', ['refund_reference' => 'payout-10', 'refund_status' => 'successful']);
+        $admin = $this->admin();
+
+        $this->assertSame(1, $this->actingAs($admin)->getJson('/api/admin/stats')->json('data.attention.failed_refunds'));
+        $list = $this->actingAs($admin)->getJson('/api/admin/orders?refund_failed=1')->assertOk()->json('data');
+        $this->assertSame([$failed->id], array_column($list, 'id'));
+        $this->assertSame('failed', $list[0]['refund_status']);
+        $this->assertCount(1, $this->actingAs($admin)->getJson('/api/admin/orders?attention=1')->json('data'));
+    }
+
     public function test_admin_can_release_a_disputed_order_and_the_seller_is_paid(): void
     {
         $order = $this->order('disputed');

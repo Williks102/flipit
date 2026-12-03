@@ -5,8 +5,10 @@ namespace App\Http\Controllers;
 use App\Exceptions\PaystackException;
 use App\Models\FeexPayDelivery;
 use App\Models\Order;
+use App\Models\User;
 use App\Services\OrderPayments;
 use App\Services\PaystackService;
+use App\Services\PushNotifier;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -128,6 +130,12 @@ class WebhookController extends Controller
             if ($status === 'failed') {
                 // L'acheteur n'a pas reçu son remboursement : à traiter à la main
                 Log::critical('Remboursement FeexPay échoué : transférer manuellement', ['reference' => $reference, 'orders' => $updated]);
+
+                if ($updated > 0) {
+                    User::where('is_admin', true)->pluck('id')->each(fn ($id) => app(PushNotifier::class)->dispatchTo(
+                        $id, "Flip'it • Remboursement échoué", "Un remboursement FeexPay n'a pas abouti : à traiter.", ['screen' => 'admin_cancellations'],
+                    ));
+                }
             }
         }
 

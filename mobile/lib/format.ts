@@ -73,6 +73,7 @@ export function formatDateTime(iso: string): string {
 export const AUDIT_LABELS: Record<string, string> = {
   'order.refund': 'Remboursement',
   'order.release': 'Vente validée',
+  'order.decline_cancellation': 'Annulation refusée',
   'order.unlock_pin': 'PIN débloqué',
   'user.block': 'Compte suspendu',
   'user.unblock': 'Compte réactivé',

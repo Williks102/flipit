@@ -658,38 +658,48 @@ class PaymentTest extends TestCase
 
     // ---------- Revue de code : sortie du séquestre ----------
 
-    public function test_seller_can_cancel_a_paid_order_and_the_buyer_is_refunded(): void
+    public function test_seller_can_only_request_a_cancellation_and_nothing_is_refunded(): void
     {
         $this->fakePaystackOk();
-        $buyer = User::factory()->create();
         $item = $this->item();
-        $order = $this->paidOrder($item, $buyer);
+        $order = $this->paidOrder($item, User::factory()->create());
         $seller = User::find($item->seller_id);
 
-        $this->actingAs($seller)->postJson("/api/orders/{$order->id}/cancel")
-            ->assertOk()->assertJsonPath('data.status', 'refunded');
+        $this->actingAs($seller)->postJson("/api/orders/{$order->id}/cancel", ['reason' => "L'article est cassé"])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'paid_in_escrow')
+            ->assertJsonPath('data.cancellation_reason', "L'article est cassé");
 
-        Http::assertSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/refund') && $r['transaction'] === $order->paystack_reference);
-        $this->assertSame('available', $item->fresh()->status);   // l'article est de nouveau en vente
-        $this->assertSame('0.00', $seller->fresh()->wallet_balance); // le vendeur n'est pas crédité
-        $this->assertDatabaseHas('messages', ['type' => 'system', 'content' => "Vente annulée par le vendeur : l'acheteur est remboursé."]);
+        $this->assertSame(0, $this->refundsSent());
+        $this->assertSame('reserved', $item->fresh()->status);
+        $this->assertNotNull($order->fresh()->cancellation_requested_at);
+        $this->assertDatabaseHas('messages', ['type' => 'system', 'content' => "Le vendeur demande l'annulation de la vente. Notre équipe examine la demande ; la remise est suspendue d'ici là."]);
     }
 
-    public function test_only_the_seller_can_cancel_and_a_cancel_cannot_be_repeated(): void
+    public function test_a_cancellation_request_needs_a_reason_and_freezes_the_handover(): void
+    {
+        $this->fakePaystackOk();
+        $item = $this->item();
+        $order = $this->paidOrder($item, User::factory()->create());
+        $seller = User::find($item->seller_id);
+
+        $this->actingAs($seller)->postJson("/api/orders/{$order->id}/cancel")->assertUnprocessable();
+        $this->actingAs($seller)->postJson("/api/orders/{$order->id}/cancel", ['reason' => 'Plus disponible'])->assertOk();
+        $this->actingAs($seller)->postJson("/api/orders/{$order->id}/cancel", ['reason' => 'Plus disponible'])->assertUnprocessable();
+
+        $this->actingAs($seller)->postJson("/api/orders/{$order->id}/confirm-delivery", ['pin' => '4821'])->assertUnprocessable();
+        $this->assertSame('paid_in_escrow', $order->fresh()->status);
+        $this->assertSame('0.00', $seller->fresh()->wallet_balance);
+    }
+
+    public function test_only_the_seller_can_request_a_cancellation(): void
     {
         $this->fakePaystackOk();
         $buyer = User::factory()->create();
-        $item = $this->item();
-        $order = $this->paidOrder($item, $buyer);
-        $seller = User::find($item->seller_id);
+        $order = $this->paidOrder($this->item(), $buyer);
 
-        $this->actingAs($buyer)->postJson("/api/orders/{$order->id}/cancel")->assertForbidden();
-        $this->actingAs(User::factory()->create())->postJson("/api/orders/{$order->id}/cancel")->assertForbidden();
-
-        $this->actingAs($seller)->postJson("/api/orders/{$order->id}/cancel")->assertOk();
-        $this->actingAs($seller)->postJson("/api/orders/{$order->id}/cancel")->assertUnprocessable();
-
-        $this->assertSame(1, $this->refundsSent()); // jamais remboursé deux fois
+        $this->actingAs($buyer)->postJson("/api/orders/{$order->id}/cancel", ['reason' => 'Je change d\'avis'])->assertForbidden();
+        $this->actingAs(User::factory()->create())->postJson("/api/orders/{$order->id}/cancel", ['reason' => 'Je change d\'avis'])->assertForbidden();
     }
 
     public function test_a_completed_order_cannot_be_cancelled(): void
@@ -700,22 +710,10 @@ class PaymentTest extends TestCase
         $seller = User::find($item->seller_id);
 
         $this->actingAs($seller)->postJson("/api/orders/{$order->id}/confirm-delivery", ['pin' => '4821'])->assertOk();
-        $this->actingAs($seller)->postJson("/api/orders/{$order->id}/cancel")->assertUnprocessable();
+        $this->actingAs($seller)->postJson("/api/orders/{$order->id}/cancel", ['reason' => 'Trop tard'])->assertUnprocessable();
 
         $this->assertSame('sold', $item->fresh()->status);
         $this->assertSame('10000.00', $seller->fresh()->wallet_balance);
-    }
-
-    public function test_when_paystack_refuses_the_refund_nothing_changes(): void
-    {
-        $item = $this->item();
-        $order = $this->paidOrder($item, User::factory()->create());
-        Http::fake(['api.paystack.co/refund' => Http::response(['status' => false, 'message' => 'down'], 500)]);
-
-        $this->actingAs(User::find($item->seller_id))->postJson("/api/orders/{$order->id}/cancel")->assertStatus(502);
-
-        $this->assertSame('paid_in_escrow', $order->fresh()->status);
-        $this->assertSame('reserved', $item->fresh()->status);
     }
 
     public function test_a_dispute_suspends_the_handover(): void

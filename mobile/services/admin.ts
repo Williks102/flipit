@@ -24,6 +24,8 @@ export const adminService = {
     api<{ data: AdminOrder }>(`/admin/orders/${id}/refund`, { method: 'POST', body: { note } }).then((r) => r.data),
   releaseOrder: (id: string, note: string) =>
     api<{ data: AdminOrder }>(`/admin/orders/${id}/release`, { method: 'POST', body: { note } }).then((r) => r.data),
+  declineCancellation: (id: string, note: string) =>
+    api<{ data: AdminOrder }>(`/admin/orders/${id}/decline-cancellation`, { method: 'POST', body: { note } }).then((r) => r.data),
   unlockPin: (id: string) => api<{ data: AdminOrder }>(`/admin/orders/${id}/unlock-pin`, { method: 'POST' }).then((r) => r.data),
 
   users: (query: Query) => api<Page<AdminUser>>('/admin/users', { query }),

@@ -80,11 +80,11 @@ Une pastille orange sur l'onglet **Messages** indique le nombre de messages non 
 
 ### Un problème avec une commande
 
-Sur une commande payée, un encadré « Un problème ? » propose : **Annuler la vente** (vendeur : l'acheteur est remboursé, l'article est remis en vente) et **Signaler un problème** (les deux : motif de 10 caractères minimum, remise suspendue, PIN masqué, l'équipe tranche). Une offre acceptée n'est valable que 24 h : le chat l'indique.
+Sur une commande payée, un encadré « Un problème ? » propose : **Demander l'annulation** (vendeur : motif obligatoire ; rien n'est remboursé, la remise est suspendue et l'équipe tranche ; l'acheteur voit « Annulation demandée par le vendeur » et peut signaler un problème) et **Signaler un problème** (les deux : motif de 10 caractères minimum, remise suspendue, PIN masqué, l'équipe tranche). Une offre acceptée n'est valable que 24 h : le chat l'indique.
 
 ### Administration
 
-Ligne **Administration** du Profil, visible du seul administrateur (les autres sont renvoyés au Profil). Sections : tableau de bord (litiges, commandes bloquées, argent en séquestre), commandes (rembourser l'acheteur, valider la vente et payer le vendeur, débloquer le PIN), utilisateurs (suspendre/réactiver), articles (créer, modifier même vendu, retirer avec raison), collections Explore (créer, masquer, modifier, supprimer), catégories, journal des décisions. Chaque décision grave passe par une feuille qui exige une raison.
+Ligne **Administration** du Profil, visible du seul administrateur (les autres sont renvoyés au Profil). Sections : tableau de bord (litiges, commandes bloquées, argent en séquestre), commandes (rembourser l'acheteur, refuser une demande d'annulation, voir les remboursements FeexPay échoués, valider la vente et payer le vendeur, débloquer le PIN), utilisateurs (suspendre/réactiver), articles (créer, modifier même vendu, retirer avec raison), collections Explore (créer, masquer, modifier, supprimer), catégories, journal des décisions. Chaque décision grave passe par une feuille qui exige une raison.
 
 ### Paiement : choix du moyen
 Quand le serveur propose plusieurs moyens, « Payer avec » affiche des pastilles (Carte ou Mobile Money / Mobile Money). Mobile Money direct demande le réseau (MTN, Orange, Moov, Wave) et le numéro (prérempli) ; aucune page externe ne s'ouvre : l'écran de la commande indique « En attente de votre validation sur le téléphone… » et passe seul à « Paiement reçu ». Un numéro invalide est signalé sous le champ avant ou après l'appel.

@@ -83,6 +83,51 @@ class OrderSettlement
         });
     }
 
+    /**
+     * Le vendeur demande l'annulation : la commande est gelée (plus de remise) jusqu'à la décision de l'administrateur.
+     * Rien n'est remboursé ici.
+     *
+     * @throws ValidationException si la commande n'est plus en attente de remise ou si une demande est déjà en cours
+     */
+    public function requestCancellation(Order $order, string $reason): Order
+    {
+        return DB::transaction(function () use ($order, $reason) {
+            $locked = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+
+            if (! in_array($locked->status, Order::AWAITING_HANDOVER_STATUSES, true)) {
+                throw ValidationException::withMessages(['order' => [$locked->status === 'disputed'
+                    ? 'Cette commande est déjà en litige : notre équipe va trancher.'
+                    : "Cette commande n'est plus en attente de remise."]]);
+            }
+
+            if ($locked->cancellation_requested_at) {
+                throw ValidationException::withMessages(['order' => ["Une demande d'annulation est déjà en cours d'examen."]]);
+            }
+
+            $locked->update(['cancellation_requested_at' => now(), 'cancellation_reason' => $reason]);
+            $this->say($locked, "Le vendeur demande l'annulation de la vente. Notre équipe examine la demande ; la remise est suspendue d'ici là.");
+
+            return $locked;
+        });
+    }
+
+    /** L'administrateur refuse la demande : la commande est dégelée. */
+    public function declineCancellation(Order $order, string $note): Order
+    {
+        return DB::transaction(function () use ($order, $note) {
+            $locked = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+
+            if (! $locked->cancellation_requested_at || ! in_array($locked->status, Order::AWAITING_HANDOVER_STATUSES, true)) {
+                throw ValidationException::withMessages(['order' => ["Il n'y a pas de demande d'annulation en cours sur cette commande."]]);
+            }
+
+            $locked->update(['cancellation_requested_at' => null, 'cancellation_reason' => null]);
+            $this->say($locked, "Notre équipe a refusé la demande d'annulation : la vente continue. Motif : {$note}");
+
+            return $locked;
+        });
+    }
+
     /** Message système dans la conversation de l'article : les deux parties sont informées. */
     private function say(Order $order, string $content): void
     {

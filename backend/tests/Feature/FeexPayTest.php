@@ -352,7 +352,8 @@ class FeexPayTest extends TestCase
         ]);
         $item->update(['status' => 'reserved']);
 
-        $this->actingAs(User::find($order->seller_id))->postJson("/api/orders/{$order->id}/cancel")->assertOk();
+        $admin = User::factory()->create(['is_admin' => true]);
+        $this->actingAs($admin)->postJson("/api/admin/orders/{$order->id}/refund", ['note' => 'Vendeur absent'])->assertOk();
 
         $order->refresh();
         $this->assertSame('refunded', $order->status);
@@ -374,7 +375,8 @@ class FeexPayTest extends TestCase
         $order = $this->feexpayOrder($item, User::factory()->create(), ['status' => 'paid_in_escrow']);
         $item->update(['status' => 'reserved']);
 
-        $this->actingAs(User::find($order->seller_id))->postJson("/api/orders/{$order->id}/cancel")->assertStatus(502);
+        $admin = User::factory()->create(['is_admin' => true]);
+        $this->actingAs($admin)->postJson("/api/admin/orders/{$order->id}/refund", ['note' => 'Vendeur absent'])->assertStatus(502);
 
         $this->assertSame('paid_in_escrow', $order->fresh()->status);
         $this->assertSame('reserved', $item->fresh()->status);

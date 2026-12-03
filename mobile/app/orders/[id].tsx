@@ -74,7 +74,8 @@ export default function OrderScreen() {
       ) : null}
 
       {isBuyer ? <BuyerPin order={order} /> : null}
-      {!isBuyer && AWAITING_HANDOVER.includes(order.status) ? <SellerConfirm order={order} /> : null}
+      {!isBuyer && AWAITING_HANDOVER.includes(order.status) && !order.cancellation_requested_at ? <SellerConfirm order={order} /> : null}
+      {order.cancellation_requested_at && AWAITING_HANDOVER.includes(order.status) ? <CancellationNotice order={order} /> : null}
       {isBuyer && order.status === 'pending_payment' ? <PendingPayment order={order} /> : null}
       {order.status === 'disputed' ? <DisputeNotice order={order} /> : null}
       {AWAITING_HANDOVER.includes(order.status) ? <ProblemActions order={order} /> : null}
@@ -237,6 +238,20 @@ function SellerConfirm({ order }: { order: Order }) {
   );
 }
 
+/** Annulation demandée par le vendeur : la remise est suspendue jusqu'à la décision de l'équipe. */
+function CancellationNotice({ order }: { order: Order }) {
+  return (
+    <View className="gap-1 rounded-2xl border border-amber-300 bg-amber-50 p-4" accessibilityRole="alert">
+      <Text className="text-sm font-bold text-amber-800">Annulation demandée par le vendeur</Text>
+      {order.cancellation_reason ? <Text className="text-base leading-6 text-ink">{order.cancellation_reason}</Text> : null}
+      <Text className="text-sm leading-5 text-muted">
+        Notre équipe examine la demande ; la remise est suspendue d’ici là.
+        {order.role === 'buyer' ? ' Si vous n’êtes pas d’accord, signalez un problème ci-dessous.' : ''}
+      </Text>
+    </View>
+  );
+}
+
 /** Litige ouvert : rappelle le motif signalé. */
 function DisputeNotice({ order }: { order: Order }) {
   if (!order.dispute_reason) return null;
@@ -251,7 +266,7 @@ function DisputeNotice({ order }: { order: Order }) {
 
 /**
  * Sortie du séquestre : ce qu'on peut faire quand la vente ne se passe pas comme prévu.
- * - le vendeur peut annuler (l'acheteur est remboursé) ;
+ * - le vendeur peut demander l'annulation (seule l'équipe rembourse ou refuse) ;
  * - l'un ou l'autre peut signaler un problème (la remise est suspendue, l'équipe tranche).
  */
 function ProblemActions({ order }: { order: Order }) {
@@ -271,22 +286,22 @@ function ProblemActions({ order }: { order: Order }) {
     <View className="gap-2 rounded-2xl border border-line p-4">
       <Text className="text-base font-bold text-navy">Un problème ?</Text>
       <View className="gap-2">
-        {isSeller ? <Button title="Annuler la vente" variant="secondary" size="sm" icon="close-circle-outline" onPress={() => setCancelOpen(true)} /> : null}
+        {isSeller && !order.cancellation_requested_at ? <Button title="Demander l’annulation" variant="secondary" size="sm" icon="close-circle-outline" onPress={() => setCancelOpen(true)} /> : null}
         <Button title="Signaler un problème" variant="ghost" size="sm" icon="flag-outline" onPress={() => setDisputeOpen(true)} />
       </View>
 
       <ReasonSheet
         visible={cancelOpen}
-        title="Annuler la vente ?"
-        message="L’acheteur sera remboursé intégralement et votre article sera de nouveau en vente. Cette action est définitive."
-        confirmLabel="Annuler la vente et rembourser"
-        destructive
-        requireReason={false}
+        title="Demander l’annulation ?"
+        message="La remise sera suspendue et notre équipe examinera votre demande. Seule l’équipe peut rembourser l’acheteur."
+        confirmLabel="Envoyer la demande"
+        reasonLabel="Pourquoi annuler ?"
+        minLength={5}
         onClose={() => setCancelOpen(false)}
-        onSubmit={async () => {
-          await refreshAfter(await ordersService.cancel(order.id));
+        onSubmit={async (reason) => {
+          await refreshAfter(await ordersService.cancel(order.id, reason));
           setCancelOpen(false);
-          toast.show({ message: 'Vente annulée : l’acheteur est remboursé', icon: 'checkmark-circle', iconColor: '#22c55e' });
+          toast.show({ message: 'Demande envoyée : notre équipe va l’examiner', icon: 'checkmark-circle', iconColor: '#22c55e' });
         }}
       />
 
