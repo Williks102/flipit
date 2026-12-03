@@ -5,8 +5,8 @@ import { adminService } from '@/services/admin';
 
 export const ADMIN_KEY = ['admin'] as const;
 
-export const useAdminStats = () =>
-  useQuery({ queryKey: [...ADMIN_KEY, 'stats'], queryFn: () => adminService.stats(), refetchOnMount: 'always' });
+export const useAdminStats = (options: { enabled?: boolean } = {}) =>
+  useQuery({ queryKey: [...ADMIN_KEY, 'stats'], queryFn: () => adminService.stats(), refetchOnMount: 'always', enabled: options.enabled ?? true, refetchInterval: 60_000 });
 
 export const useAdminOrder = (id: string | undefined) =>
   useQuery({ queryKey: [...ADMIN_KEY, 'order', id], queryFn: () => adminService.order(id as string), enabled: !!id, refetchOnMount: 'always' });

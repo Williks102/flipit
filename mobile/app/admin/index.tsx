@@ -39,7 +39,7 @@ export default function AdminDashboard() {
         <Text className="text-lg font-bold text-navy">À traiter</Text>
         {needsAttention ? (
           <View className="flex-row flex-wrap gap-3">
-            <StatCard label="Litiges ouverts" value={data.attention.disputed_orders} tone="alert" onPress={() => router.push({ pathname: '/admin/orders', params: { filter: 'disputed' } })} />
+            <StatCard label="Litiges ouverts" value={data.attention.disputed_orders} tone="alert" onPress={() => router.navigate('/disputes')} />
             <StatCard
               label={`Payées, non remises depuis ${data.attention.stuck_after_days} j`}
               value={data.attention.stuck_orders}
@@ -47,13 +47,13 @@ export default function AdminDashboard() {
               onPress={() => router.push({ pathname: '/admin/orders', params: { filter: 'attention' } })}
             />
             {data.attention.cancellation_requests > 0 ? (
-              <StatCard label="Demandes d’annulation" value={data.attention.cancellation_requests} tone="alert" onPress={() => router.push({ pathname: '/admin/orders', params: { filter: 'cancellation' } })} />
+              <StatCard label="Demandes d’annulation" value={data.attention.cancellation_requests} tone="alert" onPress={() => router.navigate({ pathname: '/refunds', params: { filter: 'cancellation' } })} />
             ) : null}
             {data.attention.failed_refunds > 0 ? (
-              <StatCard label="Remboursements échoués" value={data.attention.failed_refunds} tone="alert" onPress={() => router.push({ pathname: '/admin/orders', params: { filter: 'refund_failed' } })} />
+              <StatCard label="Remboursements échoués" value={data.attention.failed_refunds} tone="alert" onPress={() => router.navigate({ pathname: '/refunds', params: { filter: 'refund_failed' } })} />
             ) : null}
             {data.attention.pending_withdrawals > 0 ? (
-              <StatCard label="Retraits à payer" value={data.attention.pending_withdrawals} tone="alert" onPress={() => router.push('/admin/withdrawals')} />
+              <StatCard label="Retraits à payer" value={data.attention.pending_withdrawals} tone="alert" onPress={() => router.navigate('/payouts')} />
             ) : null}
           </View>
         ) : (

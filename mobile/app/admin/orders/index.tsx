@@ -13,7 +13,7 @@ import { colors } from '@/lib/theme';
 import type { AdminOrder } from '@/lib/types';
 import { adminService } from '@/services/admin';
 
-const FILTERS = [
+const ALL_FILTERS = [
   { value: 'attention', label: 'À traiter' },
   { value: 'disputed', label: 'Litiges' },
   { value: 'cancellation', label: 'Annulations' },
@@ -23,28 +23,29 @@ const FILTERS = [
   { value: 'refunded', label: 'Remboursées' },
   { value: 'all', label: 'Toutes' },
 ] as const;
-type Filter = (typeof FILTERS)[number]['value'];
+export type OrderFilter = (typeof ALL_FILTERS)[number]['value'];
 
-export default function AdminOrdersScreen() {
-  const params = useLocalSearchParams<{ filter?: Filter }>();
-  const [filter, setFilter] = useState<Filter>(params.filter ?? 'attention');
+/** Liste des commandes de l'administration, restreinte à certains filtres selon l'écran (onglets Litiges, Remboursements…). */
+export function AdminOrdersList({ filters = ALL_FILTERS.map((f) => f.value), initial, title = 'Commandes' }: { filters?: readonly OrderFilter[]; initial?: OrderFilter; title?: string }) {
+  const options = ALL_FILTERS.filter((f) => filters.includes(f.value));
+  const [filter, setFilter] = useState<OrderFilter>(initial && filters.includes(initial) ? initial : options[0].value);
   const [search, setSearch] = useState('');
   const q = useDebounced(search.trim());
 
-  const filters = { filter, q };
+  const filterParams = { filter, q };
   const list = usePagedList<AdminOrder>(
     'orders',
     (page) => adminService.orders({ page, q: q || undefined, ...(filter === 'attention' ? { attention: 1 } : filter === 'cancellation' ? { cancellation: 1 } : filter === 'refund_failed' ? { refund_failed: 1 } : filter === 'all' ? {} : { status: filter }) }),
-    filters,
+    filterParams,
   );
 
   return (
     <View className="flex-1 bg-white">
-      <Stack.Screen options={{ title: 'Commandes' }} />
+      <Stack.Screen options={{ title }} />
       <View className="pt-3">
         <SearchBox value={search} onChangeText={setSearch} placeholder="Article, nom, e-mail ou référence" />
       </View>
-      <FilterBar options={[...FILTERS]} value={filter} onChange={setFilter} />
+      {options.length > 1 ? <FilterBar options={[...options]} value={filter} onChange={setFilter} /> : null}
 
       {list.isLoading ? (
         <LoadingView />
@@ -64,6 +65,12 @@ export default function AdminOrdersScreen() {
       )}
     </View>
   );
+}
+
+export default function AdminOrdersScreen() {
+  const params = useLocalSearchParams<{ filter?: OrderFilter }>();
+
+  return <AdminOrdersList initial={params.filter ?? 'attention'} />;
 }
 
 function OrderRow({ order }: { order: AdminOrder }) {
