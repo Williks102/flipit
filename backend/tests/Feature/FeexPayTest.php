@@ -113,6 +113,7 @@ class FeexPayTest extends TestCase
             && $r['amount'] === 10800
             && $r['shop'] === 'shop_123'
             && $r['phoneNumber'] === '2250707000001'
+            && preg_match('/^[A-Za-z0-9]{1,30}$/', $r['description']) === 1
             && $r->hasHeader('Authorization', 'Bearer fp_test_key'));
     }
 

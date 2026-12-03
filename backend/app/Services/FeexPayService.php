@@ -95,7 +95,8 @@ class FeexPayService
             'shop' => config('services.feexpay.shop_id'),
             'amount' => (int) round((float) $order->total_paid),
             'phoneNumber' => $phone,
-            'description' => 'Flip\'it '.$order->id,
+            // FeexPay : sans caractères spéciaux et 30 caractères au plus
+            'description' => 'Flipit'.substr(str_replace('-', '', (string) $order->id), -20),
         ];
 
         // Wave et Orange passent par une page de paiement : FeexPay exige alors les adresses de retour
@@ -197,7 +198,11 @@ class FeexPayService
             $message = $response->json('message');
             $message = is_array($message) ? implode(' ; ', array_map('strval', $message)) : (string) $message;
 
-            throw new FeexPayException("FeexPay a refusé la requête (HTTP {$response->status()}) : ".($message !== '' ? $message : 'sans détail'));
+            // Le détail d'une erreur de validation est souvent hors de « message » : on garde le corps (tronqué,
+            // numéros de téléphone masqués) pour que le journal dise quel champ est refusé
+            $detail = preg_replace('/\d{8,}/', '***', mb_substr((string) $response->body(), 0, 400));
+
+            throw new FeexPayException("FeexPay a refusé la requête (HTTP {$response->status()}) : ".($message !== '' ? $message : 'sans détail')." | {$detail}");
         }
 
         return $response->json() ?? [];
