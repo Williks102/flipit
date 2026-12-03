@@ -181,7 +181,7 @@ export interface AdminStats {
   items: { available: number; reserved: number; sold: number };
   orders: Record<OrderStatus, number>;
   money: { currency: string; in_escrow: number; sales_volume: number; platform_fees: number; sellers_wallets: number };
-  attention: { disputed_orders: number; stuck_orders: number; stuck_after_days: number };
+  attention: { disputed_orders: number; stuck_orders: number; pending_withdrawals: number; stuck_after_days: number };
 }
 
 export interface AdminParty {
@@ -276,4 +276,29 @@ export interface AuditEntry {
 export interface Page<T> {
   data: T[];
   meta: { current_page: number; last_page: number; total: number };
+}
+
+export type WithdrawalStatus = 'requested' | 'paid' | 'rejected' | 'cancelled';
+
+export interface Withdrawal {
+  id: string;
+  amount: string;
+  currency: string;
+  method: string;
+  method_label: string;
+  phone: string;
+  status: WithdrawalStatus;
+  reference: string | null;
+  note: string | null;
+  created_at: string;
+  processed_at: string | null;
+}
+
+export interface WithdrawalsResponse {
+  data: Withdrawal[];
+  meta: { balance: string; min_withdrawal: number; currency: string; methods: { value: string; label: string }[] };
+}
+
+export interface AdminWithdrawal extends Withdrawal {
+  user: { id: string; full_name: string; email: string; phone: string } | null;
 }

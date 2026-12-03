@@ -86,6 +86,9 @@ Sur une commande payée, un encadré « Un problème ? » propose : **Annuler la
 
 Ligne **Administration** du Profil, visible du seul administrateur (les autres sont renvoyés au Profil). Sections : tableau de bord (litiges, commandes bloquées, argent en séquestre), commandes (rembourser l'acheteur, valider la vente et payer le vendeur, débloquer le PIN), utilisateurs (suspendre/réactiver), articles (créer, modifier même vendu, retirer avec raison), collections Explore (créer, masquer, modifier, supprimer), catégories, journal des décisions. Chaque décision grave passe par une feuille qui exige une raison.
 
+### Retrait du portefeuille
+Le bloc bleu du Profil est un bouton « Retirer » vers `/wallet`. Un seul retrait en attente à la fois : le formulaire (montant, « Tout retirer », opérateur, numéro prérempli) laisse place à un bandeau « Retrait en cours » avec annulation. Historique avec statuts En attente / Envoyé / Refusé (motif visible) / Annulé. Côté admin : « Retraits vendeurs » (À payer / Payés / Refusés / Tous), tuile « Retraits à payer » sur le tableau de bord ; « Marquer payé » demande une référence facultative. Les notifications ouvrent l'écran concerné.
+
 ### À venir (ordre prévu)
 
 | Écran | Emplacement prévu | Dépend de |

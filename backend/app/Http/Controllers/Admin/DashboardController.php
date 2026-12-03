@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Item;
 use App\Models\Order;
 use App\Models\User;
+use App\Models\Withdrawal;
 use Illuminate\Http\JsonResponse;
 
 class DashboardController extends Controller
@@ -46,6 +47,7 @@ class DashboardController extends Controller
             'attention' => [
                 'disputed_orders' => (int) ($ordersByStatus['disputed'] ?? 0),
                 'stuck_orders' => Order::where('status', 'paid_in_escrow')->where('created_at', '<', $stuckSince)->count(),
+                'pending_withdrawals' => Withdrawal::where('status', 'requested')->count(),
                 'stuck_after_days' => (int) config('flipit.stuck_order_days'),
             ],
         ]]);

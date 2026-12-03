@@ -37,6 +37,9 @@ return [
         'phone' => env('ADMIN_PHONE', '+2250000000000'),
     ],
 
+    /* Retrait minimum du portefeuille vendeur, en XOF. */
+    'min_withdrawal' => (int) env('MIN_WITHDRAWAL', 1000),
+
     /* Une commande payée non remise depuis ce nombre de jours est signalée à l'administrateur. */
     'stuck_order_days' => (int) env('STUCK_ORDER_DAYS', 3),
 

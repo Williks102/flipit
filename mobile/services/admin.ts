@@ -1,4 +1,5 @@
 import type {
+  AdminWithdrawal,
   Item,
   AdminCategory,
   AdminCollection,
@@ -46,6 +47,12 @@ export const adminService = {
   createCategory: (name: string) => api<{ data: AdminCategory }>('/admin/categories', { method: 'POST', body: { name } }).then((r) => r.data),
   updateCategory: (id: number, body: Partial<Pick<AdminCategory, 'name' | 'is_active' | 'sort_order'>>) =>
     api<{ data: AdminCategory }>(`/admin/categories/${id}`, { method: 'PATCH', body }).then((r) => r.data),
+
+  withdrawals: (query: Query) => api<Page<AdminWithdrawal>>('/admin/withdrawals', { query }),
+  payWithdrawal: (id: string, reference: string) =>
+    api<{ data: AdminWithdrawal }>(`/admin/withdrawals/${id}/pay`, { method: 'POST', body: reference ? { reference } : {} }).then((r) => r.data),
+  rejectWithdrawal: (id: string, reason: string) =>
+    api<{ data: AdminWithdrawal }>(`/admin/withdrawals/${id}/reject`, { method: 'POST', body: { reason } }).then((r) => r.data),
 
   audit: () => api<{ data: AuditEntry[] }>('/admin/audit').then((r) => r.data),
 };

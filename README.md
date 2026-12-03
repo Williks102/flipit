@@ -146,6 +146,21 @@ Chaque nouveau message, offre, réponse à une offre, paiement reçu ou décisio
 
 **Configuration (Firebase, gratuit)** : 1) console.firebase.google.com → créer un projet → ajouter une application Android de package `com.flipit.app` → télécharger `google-services.json` et le placer dans `mobile/` (il est ignoré par git ; l'application est reconstruite avec) ; 2) Paramètres du projet → Comptes de service → générer une clé privée (fichier JSON) → coller son contenu dans la variable Render `FIREBASE_CREDENTIALS` (jamais dans le dépôt). Sans ces deux éléments, l'application fonctionne normalement, sans notifications.
 
+## Retrait du portefeuille
+
+Le vendeur retire ses gains vers son Mobile Money depuis **Profil → Portefeuille → Retirer**. Le paiement est **manuel** : l'administrateur envoie l'argent depuis son compte Mobile Money puis le marque comme payé (aucun transfert automatique Paystack).
+
+| Méthode | Route | Rôle |
+|---|---|---|
+| GET | `/api/withdrawals` | Historique + `meta` (solde, minimum, opérateurs) |
+| POST | `/api/withdrawals` | `{ amount, method, phone }` : le montant est retiré du solde immédiatement ; une seule demande en attente par vendeur |
+| POST | `/api/withdrawals/{id}/cancel` | Annule une demande en attente et rend le montant |
+| GET | `/api/admin/withdrawals?status=` | File des demandes (en attente d'abord) |
+| POST | `/api/admin/withdrawals/{id}/pay` | `{ reference? }` : marque payé, notifie le vendeur |
+| POST | `/api/admin/withdrawals/{id}/reject` | `{ reason }` : refuse, rembourse le solde, notifie le vendeur |
+
+Le solde ne peut jamais être négatif (contrainte `CHECK` + verrou `lockForUpdate`). Minimum configurable : variable `MIN_WITHDRAWAL` (1000 FCFA par défaut). Chaque paiement ou refus est inscrit au journal des décisions ; les administrateurs reçoivent une notification push à chaque nouvelle demande.
+
 ## Administration
 
 Le compte administrateur est créé (ou promu) à chaque déploiement par `AdminSeeder` à partir de `ADMIN_EMAIL` et `ADMIN_PASSWORD` (12 caractères minimum), à renseigner dans Render ; ne jamais les écrire dans le dépôt. L'écran **Administration** apparaît alors dans le Profil de l'application, uniquement pour ce compte.

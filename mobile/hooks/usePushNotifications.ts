@@ -26,7 +26,10 @@ export function usePushNotifications(enabled: boolean) {
     void registerForPush();
 
     const openConversation = (data: unknown) => {
-      const id = (data as { conversation_id?: unknown } | null)?.conversation_id;
+      const payload = data as { conversation_id?: unknown; screen?: unknown } | null;
+      if (payload?.screen === 'wallet') return router.push('/wallet');
+      if (payload?.screen === 'admin_withdrawals') return router.push('/admin/withdrawals');
+      const id = payload?.conversation_id;
       if (typeof id === 'string' && id) router.push({ pathname: '/chat/[id]', params: { id } });
     };
 
