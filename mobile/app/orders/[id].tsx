@@ -138,7 +138,7 @@ function StatusHeader({ order }: { order: Order }) {
 
 /** Code PIN de l'acheteur : à ne donner qu'au moment de la remise, en main propre. */
 function BuyerPin({ order }: { order: Order }) {
-  if (!order.delivery_pin || !PIN_VISIBLE.includes(order.status)) return null;
+  if (!order.delivery_pin || !PIN_VISIBLE.includes(order.status) || order.cancellation_requested_at) return null;
 
   return (
     <View className="items-center gap-3 rounded-2xl border-2 border-brand bg-brand-soft p-5" accessibilityLabel={`Votre code PIN de remise : ${order.delivery_pin.split('').join(' ')}`}>
