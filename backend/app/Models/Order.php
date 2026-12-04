@@ -18,7 +18,16 @@ class Order extends Model
         'total_paid', 'status', 'delivery_pin', 'paystack_reference', 'completed_at',
         'pin_attempts', 'pin_locked_until', 'dispute_reason', 'disputed_at', 'resolution_note',
         'payment_provider', 'feexpay_reference', 'payer_phone', 'payer_network', 'refund_reference', 'refund_status',
-        'cancellation_requested_at', 'cancellation_reason',
+        'cancellation_requested_at', 'cancellation_reason', 'refunded_amount',
+    ];
+
+    /**
+     * Motifs (resolution_note) des paiements qui ont mal tourné : prestataire en panne à l'initialisation, paiement refusé,
+     * montant inattendu, double paiement, paiement d'une commande annulée ou inconnue. Servent au suivi côté admin.
+     */
+    public const PAYMENT_ISSUE_NOTES = [
+        'paystack_initialize_failed', 'feexpay_initialize_failed', 'feexpay_payment_failed',
+        'amount_mismatch', 'duplicate_payment', 'paid_after_cancellation', 'unknown_order',
     ];
 
     /** Commandes dont l'argent est détenu par la plateforme et qui n'ont pas abouti : elles peuvent être remboursées. */
@@ -36,6 +45,7 @@ class Order extends Model
             'buyer_protection_fee' => 'decimal:2',
             'delivery_fee' => 'decimal:2',
             'total_paid' => 'decimal:2',
+            'refunded_amount' => 'decimal:2',
             'completed_at' => 'datetime',
             'pin_locked_until' => 'datetime',
             'disputed_at' => 'datetime',
@@ -50,6 +60,11 @@ class Order extends Model
     public function isHandoverOpen(): bool
     {
         return in_array($this->status, self::AWAITING_HANDOVER_STATUSES, true) && $this->cancellation_requested_at === null;
+    }
+
+    public function reviews(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(Review::class);
     }
 
     public function item(): BelongsTo

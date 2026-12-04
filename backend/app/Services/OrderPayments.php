@@ -43,19 +43,22 @@ class OrderPayments
      * Rembourse l'acheteur chez le prestataire qui a encaissé. Renvoie les colonnes à enregistrer sur la commande
      * (transfert de remboursement FeexPay) ; lève PaymentGatewayException si le prestataire refuse.
      *
-     * @return array<string, string>
+     * @param int|null $amount montant à rembourser (partiel) ; null = le total payé
+     * @return array<string, string|int>
      *
      * @throws PaymentGatewayException
      */
-    public function refundPayment(Order $order): array
+    public function refundPayment(Order $order, ?int $amount = null): array
     {
+        $refunded = $amount ?? (int) round((float) $order->total_paid);
+
         if ($order->payment_provider === 'feexpay') {
-            return ['refund_reference' => $this->feexpay->refund($order), 'refund_status' => 'pending'];
+            return ['refund_reference' => $this->feexpay->refund($order, $refunded), 'refund_status' => 'pending', 'refunded_amount' => $refunded];
         }
 
-        $this->paystack->refund($order->paystack_reference);
+        $this->paystack->refund($order->paystack_reference, $amount);
 
-        return [];
+        return ['refunded_amount' => $refunded];
     }
 
     /**
@@ -123,9 +126,12 @@ class OrderPayments
                 ->update($attributes + ['status' => 'refunded', 'resolution_note' => $outcome['refund']]);
         } catch (PaymentGatewayException $e) {
             Log::error('Remboursement FeexPay échoué', ['order_id' => $outcome['order']->id, 'cause' => $outcome['refund'], 'error' => $e->getMessage()]);
+            AdminAlerts::push('Remboursement échoué', 'Un remboursement automatique FeexPay a échoué : à traiter.', 'admin_payments');
 
             return 'refund_failed';
         }
+
+        AdminAlerts::push('Paiement remboursé', $outcome['refund'] === 'amount_mismatch' ? 'Un paiement au montant inattendu a été remboursé.' : 'Un double paiement a été remboursé.', 'admin_payments');
 
         return $outcome['refund'] === 'amount_mismatch' ? 'amount_mismatch' : 'duplicate';
     }

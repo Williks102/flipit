@@ -59,9 +59,10 @@ class PaystackService
     }
 
     /** Rembourse intégralement une transaction (la remboursement est mis en file par Paystack). */
-    public function refund(string $reference): array
+    public function refund(string $reference, int|float|string|null $amount = null): array
     {
-        return $this->request('post', '/refund', ['transaction' => $reference]);
+        // Sans montant, Paystack rembourse la transaction en entier
+        return $this->request('post', '/refund', ['transaction' => $reference] + ($amount !== null ? ['amount' => self::toSubunit($amount)] : []));
     }
 
     private function client(): PendingRequest

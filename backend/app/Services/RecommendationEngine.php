@@ -58,7 +58,7 @@ class RecommendationEngine
                 ->whereColumn('swipes.item_id', 'items.id')
                 ->where('swipes.user_id', $user->id))
             ->when($exclude !== [], fn (Builder $q) => $q->whereNotIn('items.id', $exclude))
-            ->with('seller:id,full_name,rating,city,commune,avatar_url');
+            ->with('seller:id,full_name,rating,reviews_count,verification_status,city,commune,avatar_url');
     }
 
     private function applyFilters(Builder $q, array $filters): void

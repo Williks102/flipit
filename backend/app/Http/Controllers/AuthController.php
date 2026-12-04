@@ -25,6 +25,7 @@ class AuthController extends Controller
             'city' => $data['city'] ?? 'Abidjan',
             'commune' => $data['commune'] ?? null,
         ]);
+        $user->forceFill(['terms_version' => config('flipit.terms_version'), 'terms_accepted_at' => now()])->save();
 
         return response()->json([
             'user' => $user->fresh(),

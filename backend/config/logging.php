@@ -52,6 +52,13 @@ return [
 
     'channels' => [
 
+        // Les journaux de niveau « error » et plus (échec de remboursement, webhook rejeté…) remontent aussi dans Sentry
+        'sentry' => [
+            'driver' => 'sentry',
+            'level' => env('SENTRY_LOG_LEVEL', 'error'),
+            'bubble' => true,
+        ],
+
         'stack' => [
             'driver' => 'stack',
             'channels' => explode(',', (string) env('LOG_STACK', 'single')),

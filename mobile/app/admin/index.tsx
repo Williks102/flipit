@@ -12,6 +12,8 @@ import { colors } from '@/lib/theme';
 const MENU = [
   { icon: 'receipt-outline', label: 'Commandes', path: '/admin/orders' },
   { icon: 'cash-outline', label: 'Retraits vendeurs', path: '/admin/withdrawals' },
+  { icon: 'flag-outline', label: 'Signalements', path: '/admin/reports' },
+  { icon: 'shield-checkmark-outline', label: 'Vérifications vendeurs', path: '/admin/verifications' },
   { icon: 'people-outline', label: 'Utilisateurs', path: '/admin/users' },
   { icon: 'pricetags-outline', label: 'Articles', path: '/admin/items' },
   { icon: 'images-outline', label: 'Collections Explore', path: '/admin/collections' },
@@ -26,7 +28,7 @@ export default function AdminDashboard() {
   if (isError || !data) return <ErrorState message={error?.message ?? 'Impossible de charger les chiffres.'} onRetry={() => void refetch()} />;
 
   const cur = data.money.currency;
-  const needsAttention = data.attention.disputed_orders + data.attention.stuck_orders + data.attention.cancellation_requests + data.attention.failed_refunds + data.attention.pending_withdrawals > 0;
+  const needsAttention = data.attention.disputed_orders + data.attention.stuck_orders + data.attention.cancellation_requests + data.attention.failed_refunds + data.attention.payment_issues + data.attention.pending_withdrawals + data.attention.open_reports + data.attention.pending_verifications > 0;
 
   return (
     <ScrollView
@@ -49,8 +51,17 @@ export default function AdminDashboard() {
             {data.attention.cancellation_requests > 0 ? (
               <StatCard label="Demandes d’annulation" value={data.attention.cancellation_requests} tone="alert" onPress={() => router.navigate({ pathname: '/refunds', params: { filter: 'cancellation' } })} />
             ) : null}
+            {data.attention.payment_issues > 0 ? (
+              <StatCard label="Paiements en échec (7 j)" value={data.attention.payment_issues} tone="alert" onPress={() => router.navigate({ pathname: '/refunds', params: { filter: 'payment_issue' } })} />
+            ) : null}
             {data.attention.failed_refunds > 0 ? (
               <StatCard label="Remboursements échoués" value={data.attention.failed_refunds} tone="alert" onPress={() => router.navigate({ pathname: '/refunds', params: { filter: 'refund_failed' } })} />
+            ) : null}
+            {data.attention.open_reports > 0 ? (
+              <StatCard label="Signalements à traiter" value={data.attention.open_reports} tone="alert" onPress={() => router.push('/admin/reports')} />
+            ) : null}
+            {data.attention.pending_verifications > 0 ? (
+              <StatCard label="Vérifications à examiner" value={data.attention.pending_verifications} tone="alert" onPress={() => router.push('/admin/verifications')} />
             ) : null}
             {data.attention.pending_withdrawals > 0 ? (
               <StatCard label="Retraits à payer" value={data.attention.pending_withdrawals} tone="alert" onPress={() => router.navigate('/payouts')} />

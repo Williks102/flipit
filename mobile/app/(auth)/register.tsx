@@ -1,17 +1,20 @@
-import { Link } from 'expo-router';
+import { Link, router } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/ui/Button';
 import { Logo } from '@/components/ui/Logo';
 import { TextField } from '@/components/ui/TextField';
 import { useAuth } from '@/hooks/useAuth';
+import { colors } from '@/lib/theme';
 import { ApiError } from '@/services/api';
 
 export default function RegisterScreen() {
   const { signUp } = useAuth();
   const [form, setForm] = useState({ full_name: '', email: '', phone: '+225', password: '', commune: '' });
+  const [accepted, setAccepted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<ApiError | Error | null>(null);
 
@@ -26,6 +29,10 @@ export default function RegisterScreen() {
       setError(new Error('Remplissez tous les champs obligatoires.'));
       return;
     }
+    if (!accepted) {
+      setError(new Error('Acceptez les conditions d’utilisation pour créer votre compte.'));
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -35,6 +42,7 @@ export default function RegisterScreen() {
         phone: form.phone.trim(),
         password: form.password,
         commune: form.commune.trim() || undefined,
+        accept_terms: true,
       });
     } catch (e) {
       setError(e instanceof Error ? e : new Error("Inscription impossible."));
@@ -82,6 +90,15 @@ export default function RegisterScreen() {
               error={field('password')}
             />
             <TextField label="Commune (facultatif)" value={form.commune} onChangeText={set('commune')} placeholder="Cocody, Yopougon…" error={field('commune')} />
+            <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: accepted }} accessibilityLabel="J’accepte les conditions d’utilisation et la politique de confidentialité" onPress={() => setAccepted((v) => !v)} className="flex-row items-start gap-3">
+              <Ionicons name={accepted ? 'checkbox' : 'square-outline'} size={24} color={accepted ? colors.brand : colors.muted} />
+              <Text className="flex-1 text-sm leading-5 text-muted">
+                J’accepte les{' '}
+                <Text className="font-semibold text-brand" onPress={() => router.push({ pathname: '/legal/[doc]', params: { doc: 'terms' } })}>conditions d’utilisation</Text> et la{' '}
+                <Text className="font-semibold text-brand" onPress={() => router.push({ pathname: '/legal/[doc]', params: { doc: 'privacy' } })}>politique de confidentialité</Text>.
+              </Text>
+            </Pressable>
+            {field('accept_terms') ? <Text className="text-sm text-red-600">{field('accept_terms')}</Text> : null}
             {generalError ? <Text className="text-sm text-red-600">{generalError}</Text> : null}
             <Button title="Créer mon compte" onPress={submit} loading={loading} />
           </View>

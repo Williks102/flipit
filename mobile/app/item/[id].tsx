@@ -3,13 +3,14 @@ import { Image } from 'expo-image';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { FlatList, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { FlatList, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 
 import { OfferSheet } from '@/components/chat/OfferSheet';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { LoadingView } from '@/components/ui/LoadingView';
+import { ReportSheet } from '@/components/ui/ReportSheet';
 import { useAuth } from '@/hooks/useAuth';
 import { CONVERSATIONS_KEY } from '@/hooks/useConversations';
 import { useItem } from '@/hooks/useItem';
@@ -28,6 +29,7 @@ export default function ItemScreen() {
   const toast = useToast();
   const queryClient = useQueryClient();
   const [offerOpen, setOfferOpen] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
   const [opening, setOpening] = useState(false);
 
   if (isLoading) {
@@ -132,18 +134,27 @@ export default function ItemScreen() {
         {item.description ? <Text className="text-base leading-6 text-ink">{item.description}</Text> : null}
 
         {item.seller ? (
-          <View className="flex-row items-center gap-3 rounded-2xl border border-line p-4">
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Voir le profil de ${item.seller.full_name}`}
+            onPress={() => router.push({ pathname: '/users/[id]', params: { id: item.seller!.id } })}
+            className="flex-row items-center gap-3 rounded-2xl border border-line p-4 active:bg-surface">
             <Avatar name={item.seller.full_name} uri={item.seller.avatar_url} size={48} />
             <View className="flex-1">
-              <Text className="text-base font-semibold text-ink">{item.seller.full_name}</Text>
+              <View className="flex-row items-center gap-1">
+                <Text className="flex-shrink text-base font-semibold text-ink">{item.seller.full_name}</Text>
+                {item.seller.is_verified ? <Ionicons name="checkmark-circle" size={16} color={colors.brand} accessibilityLabel="Vendeur vérifié" /> : null}
+              </View>
               <Text className="text-sm text-muted">{[item.seller.commune, item.seller.city].filter(Boolean).join(', ')}</Text>
             </View>
             <View className="flex-row items-center gap-1">
               <Ionicons name="star" size={16} color={colors.star} />
               <Text className="font-semibold text-ink">{item.seller.rating}</Text>
             </View>
-          </View>
+          </Pressable>
         ) : null}
+
+        {!isOwnItem ? <Button title="Signaler cet article" variant="ghost" size="sm" icon="flag-outline" onPress={() => setReportOpen(true)} /> : null}
       </View>
     </ScrollView>
 
@@ -176,6 +187,17 @@ export default function ItemScreen() {
         </View>
       )}
     </View>
+
+    <ReportSheet
+      visible={reportOpen}
+      targetType="item"
+      targetId={item.id}
+      onClose={() => setReportOpen(false)}
+      onDone={(message) => {
+        setReportOpen(false);
+        toast.show({ message, icon: 'checkmark-circle', iconColor: '#22c55e' });
+      }}
+    />
 
     <OfferSheet
       visible={offerOpen}

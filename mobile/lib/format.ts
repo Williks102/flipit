@@ -48,6 +48,17 @@ export function suggestedOffersBetween(floor: number, ceiling: number): number[]
     .filter((amount, index, all) => amount > floor && amount < ceiling && all.indexOf(amount) === index);
 }
 
+/** Incidents de paiement (resolution_note) suivis par l'administrateur. */
+export const PAYMENT_ISSUE: Record<string, string> = {
+  paystack_initialize_failed: 'Paystack n’a pas répondu à l’initialisation du paiement.',
+  feexpay_initialize_failed: 'FeexPay n’a pas répondu à l’initialisation du paiement.',
+  feexpay_payment_failed: 'Le paiement a été refusé (solde insuffisant, annulé sur le téléphone…).',
+  amount_mismatch: 'Montant payé inattendu : remboursé automatiquement.',
+  duplicate_payment: 'Double paiement : le second acheteur a été remboursé automatiquement.',
+  paid_after_cancellation: 'Paiement reçu sur une commande déjà annulée : remboursé.',
+  unknown_order: 'Paiement reçu sans commande connue : remboursé.',
+};
+
 export const ORDER_STATUS: Record<string, { label: string; tone: 'success' | 'warning' | 'neutral' | 'brand' }> = {
   pending_payment: { label: 'Paiement en attente', tone: 'warning' },
   paid_in_escrow: { label: 'Payée · à remettre', tone: 'brand' },
@@ -82,6 +93,11 @@ export function formatDateTime(iso: string): string {
 
 export const AUDIT_LABELS: Record<string, string> = {
   'order.refund': 'Remboursement',
+  'report.resolved': 'Signalement traité',
+  'report.dismissed': 'Signalement classé',
+  'verification.approve': 'Vérification acceptée',
+  'verification.reject': 'Vérification refusée',
+  'verification.view_document': 'Pièce d’identité consultée',
   'order.release': 'Vente validée',
   'order.decline_cancellation': 'Annulation refusée',
   'order.unlock_pin': 'PIN débloqué',

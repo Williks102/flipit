@@ -82,7 +82,7 @@ class SwipeController extends Controller
                 ->where('item_id', $last->item_id)
                 ->delete();
 
-            return Item::with('seller:id,full_name,rating,city,commune,avatar_url')->find($last->item_id);
+            return Item::with('seller:id,full_name,rating,reviews_count,verification_status,city,commune,avatar_url')->find($last->item_id);
         });
 
         if (! $item) {
@@ -104,7 +104,7 @@ class SwipeController extends Controller
             ->whereIn('swipes.action', ['like', 'super_like'])
             ->orderByDesc('swipes.created_at')
             ->select('items.*')
-            ->with('seller:id,full_name,rating,city,commune,avatar_url')
+            ->with('seller:id,full_name,rating,reviews_count,verification_status,city,commune,avatar_url')
             ->limit(100)
             ->get();
 

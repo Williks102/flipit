@@ -1,7 +1,11 @@
 <?php
 
 use App\Http\Controllers\Admin;
+use App\Http\Controllers\AccountController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\ReportController;
+use App\Http\Controllers\ReviewController;
+use App\Http\Controllers\VerificationController;
 use App\Http\Controllers\ConversationController;
 use App\Http\Controllers\DeviceController;
 use App\Http\Controllers\WithdrawalController;
@@ -23,10 +27,15 @@ Route::prefix('auth')->group(function () {
         Route::get('me', [AuthController::class, 'me']);
         Route::patch('me', [AuthController::class, 'updateProfile']);
         Route::post('logout', [AuthController::class, 'logout']);
+        Route::delete('me', [AccountController::class, 'destroy'])->middleware('throttle:5,1');
     });
 });
 
 Route::middleware(['auth:sanctum', 'not.blocked'])->group(function () {
+    Route::post('reports', [ReportController::class, 'store'])->middleware('throttle:10,1');
+    Route::post('me/verification', [VerificationController::class, 'store'])->middleware('throttle:5,1');
+    Route::get('users/{user}/reviews', [ReviewController::class, 'forUser'])->whereUuid('user');
+    Route::post('orders/{order}/review', [ReviewController::class, 'store'])->whereUuid('order')->middleware('throttle:10,1');
     Route::post('devices', [DeviceController::class, 'store'])->middleware('throttle:30,1');
     Route::delete('devices', [DeviceController::class, 'destroy']);
     Route::get('withdrawals', [WithdrawalController::class, 'index']);
@@ -106,6 +115,14 @@ Route::middleware(['auth:sanctum', 'not.blocked', 'admin'])->prefix('admin')->gr
     Route::get('withdrawals', [Admin\WithdrawalAdminController::class, 'index']);
     Route::post('withdrawals/{withdrawal}/pay', [Admin\WithdrawalAdminController::class, 'pay'])->whereUuid('withdrawal');
     Route::post('withdrawals/{withdrawal}/reject', [Admin\WithdrawalAdminController::class, 'reject'])->whereUuid('withdrawal');
+
+    Route::get('reports', [Admin\ReportAdminController::class, 'index']);
+    Route::post('reports/{report}/handle', [Admin\ReportAdminController::class, 'handle'])->whereUuid('report');
+
+    Route::get('verifications', [Admin\VerificationAdminController::class, 'index']);
+    Route::get('verifications/{user}/document', [Admin\VerificationAdminController::class, 'document'])->whereUuid('user');
+    Route::post('verifications/{user}/approve', [Admin\VerificationAdminController::class, 'approve'])->whereUuid('user');
+    Route::post('verifications/{user}/reject', [Admin\VerificationAdminController::class, 'reject'])->whereUuid('user');
 
     Route::get('audit', [Admin\AuditController::class, 'index']);
 });

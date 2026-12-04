@@ -38,14 +38,14 @@ class ItemController extends Controller
                 ->all(),
         ]);
 
-        $item->load('seller:id,full_name,rating,city,commune,avatar_url');
+        $item->load('seller:id,full_name,rating,reviews_count,verification_status,city,commune,avatar_url');
 
         return response()->json(['data' => (new ItemResource($item))->resolve()], 201);
     }
 
     public function show(Item $item): JsonResponse
     {
-        $item->load('seller:id,full_name,rating,city,commune,avatar_url');
+        $item->load('seller:id,full_name,rating,reviews_count,verification_status,city,commune,avatar_url');
 
         return response()->json(['data' => (new ItemResource($item))->resolve()]);
     }
@@ -78,7 +78,7 @@ class ItemController extends Controller
         }
 
         $item->update($data);
-        $item->load('seller:id,full_name,rating,city,commune,avatar_url');
+        $item->load('seller:id,full_name,rating,reviews_count,verification_status,city,commune,avatar_url');
 
         return response()->json(['data' => (new ItemResource($item))->resolve()]);
     }

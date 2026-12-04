@@ -69,7 +69,17 @@ function RootNavigator() {
           name="my-items"
           options={{ headerShown: true, title: 'Mes articles', headerBackTitle: 'Retour', headerTintColor: colors.navy }}
         />
+        <Stack.Screen
+          name="users/[id]"
+          options={{ headerShown: true, title: 'Profil', headerBackTitle: 'Retour', headerTintColor: colors.navy }}
+        />
+        <Stack.Screen
+          name="verification"
+          options={{ headerShown: true, title: 'Vendeur vérifié', headerBackTitle: 'Retour', headerTintColor: colors.navy }}
+        />
       </Stack.Protected>
+      {/* Lisibles connecté ou non (inscription, profil) */}
+      <Stack.Screen name="legal/[doc]" options={{ headerShown: true, headerBackTitle: 'Retour', headerTintColor: colors.navy }} />
       <Stack.Protected guard={status === 'signedOut'}>
         <Stack.Screen name="(auth)" />
       </Stack.Protected>

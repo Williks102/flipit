@@ -39,6 +39,8 @@ class ItemResource extends JsonResource
                 'id' => $this->seller->id,
                 'full_name' => $this->seller->full_name,
                 'rating' => $this->seller->rating,
+                'reviews_count' => $this->seller->reviews_count,
+                'is_verified' => $this->seller->is_verified,
                 'city' => $this->seller->city,
                 'commune' => $this->seller->commune,
                 'avatar_url' => $this->seller->avatar_url,

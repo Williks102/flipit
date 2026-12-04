@@ -8,7 +8,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { LoadingView } from '@/components/ui/LoadingView';
 import { usePagedList } from '@/hooks/useAdmin';
-import { ORDER_STATUS, formatDateTime, formatPrice } from '@/lib/format';
+import { ORDER_STATUS, PAYMENT_ISSUE, formatDateTime, formatPrice } from '@/lib/format';
 import { colors } from '@/lib/theme';
 import type { AdminOrder } from '@/lib/types';
 import { adminService } from '@/services/admin';
@@ -18,6 +18,7 @@ const ALL_FILTERS = [
   { value: 'disputed', label: 'Litiges' },
   { value: 'cancellation', label: 'Annulations' },
   { value: 'refund_failed', label: 'Remb. échoués' },
+  { value: 'payment_issue', label: 'Paiements en échec' },
   { value: 'paid_in_escrow', label: 'Payées' },
   { value: 'completed', label: 'Terminées' },
   { value: 'refunded', label: 'Remboursées' },
@@ -35,7 +36,7 @@ export function AdminOrdersList({ filters = ALL_FILTERS.map((f) => f.value), ini
   const filterParams = { filter, q };
   const list = usePagedList<AdminOrder>(
     'orders',
-    (page) => adminService.orders({ page, q: q || undefined, ...(filter === 'attention' ? { attention: 1 } : filter === 'cancellation' ? { cancellation: 1 } : filter === 'refund_failed' ? { refund_failed: 1 } : filter === 'all' ? {} : { status: filter }) }),
+    (page) => adminService.orders({ page, q: q || undefined, ...(filter === 'attention' ? { attention: 1 } : filter === 'cancellation' ? { cancellation: 1 } : filter === 'refund_failed' ? { refund_failed: 1 } : filter === 'payment_issue' ? { payment_issue: 1 } : filter === 'all' ? {} : { status: filter }) }),
     filterParams,
   );
 
@@ -94,6 +95,7 @@ function OrderRow({ order }: { order: AdminOrder }) {
       <View className="flex-row flex-wrap items-center gap-2">
         <Badge text={status.label} tone={status.tone} />
         {order.cancellation_requested_at && ['paid_in_escrow', 'shipped', 'delivered'].includes(order.status) ? <Badge text="Annulation demandée" tone="warning" /> : null}
+        {order.resolution_note && PAYMENT_ISSUE[order.resolution_note] ? <Badge text="Incident de paiement" tone="warning" /> : null}
         {order.refund_status === 'failed' ? <Badge text="Remboursement échoué" tone="warning" /> : null}
         {order.is_stuck ? <Badge text="Bloquée" tone="warning" /> : null}
         {order.pin_locked ? <Badge text="PIN verrouillé" tone="warning" /> : null}

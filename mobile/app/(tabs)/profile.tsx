@@ -6,15 +6,18 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
+import { ReasonSheet } from '@/components/ui/ReasonSheet';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { useAuth } from '@/hooks/useAuth';
 import { useOrders } from '@/hooks/useOrders';
 import { formatPrice } from '@/lib/format';
 import { colors } from '@/lib/theme';
+import { authService } from '@/services/auth';
 
 export default function ProfileScreen() {
   const { user, signOut } = useAuth();
   const [loading, setLoading] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const orders = useOrders();
   // Ventes payées dont l'article attend d'être remis : l'action la plus urgente d'un vendeur
   const toHandOver = (orders.data ?? []).filter((o) => o.role === 'seller' && o.status === 'paid_in_escrow').length;
@@ -29,9 +32,12 @@ export default function ProfileScreen() {
         <View className="flex-row items-center gap-4 rounded-2xl bg-surface p-4">
           <Avatar name={user.full_name} uri={user.avatar_url} size={64} />
           <View className="flex-1 gap-0.5">
-            <Text className="text-xl font-bold text-navy" numberOfLines={1}>
-              {user.full_name}
-            </Text>
+            <View className="flex-row items-center gap-1">
+              <Text className="flex-shrink text-xl font-bold text-navy" numberOfLines={1}>
+                {user.full_name}
+              </Text>
+              {user.is_verified ? <Ionicons name="checkmark-circle" size={18} color={colors.brand} accessibilityLabel="Vendeur vérifié" /> : null}
+            </View>
             <Text className="text-sm text-muted" numberOfLines={1}>
               {[user.commune, user.city].filter(Boolean).join(', ')}
             </Text>
@@ -68,7 +74,14 @@ export default function ProfileScreen() {
             onPress={() => router.push('/orders')}
           />
           <MenuRow icon="pricetags-outline" label="Mes articles" onPress={() => router.push('/my-items')} />
-          <MenuRow icon="heart-outline" label="Mes favoris" onPress={() => router.navigate('/favorites')} last />
+          <MenuRow icon="heart-outline" label="Mes favoris" onPress={() => router.navigate('/favorites')} />
+          <MenuRow
+            icon="shield-checkmark-outline"
+            label="Vendeur vérifié"
+            badge={user.verification_status === 'pending' ? 'En cours' : user.is_verified ? 'Vérifié' : undefined}
+            onPress={() => router.push('/verification')}
+          />
+          <MenuRow icon="star-outline" label="Mon profil public" onPress={() => router.push({ pathname: '/users/[id]', params: { id: user.id } })} last />
         </View>
 
         {user.is_admin ? (
@@ -82,6 +95,11 @@ export default function ProfileScreen() {
           <InfoRow label="Téléphone" value={user.phone} />
         </View>
 
+        <View className="overflow-hidden rounded-2xl border border-line">
+          <MenuRow icon="document-text-outline" label="Conditions d’utilisation" onPress={() => router.push({ pathname: '/legal/[doc]', params: { doc: 'terms' } })} />
+          <MenuRow icon="lock-closed-outline" label="Politique de confidentialité" onPress={() => router.push({ pathname: '/legal/[doc]', params: { doc: 'privacy' } })} last />
+        </View>
+
         <Button
           title="Se déconnecter"
           variant="danger"
@@ -92,7 +110,24 @@ export default function ProfileScreen() {
             await signOut();
           }}
         />
+        <Button title="Supprimer mon compte" variant="ghost" size="sm" icon="trash-outline" onPress={() => setDeleteOpen(true)} />
       </ScrollView>
+
+      <ReasonSheet
+        visible={deleteOpen}
+        title="Supprimer mon compte ?"
+        message="Cette action est définitive : vos articles en ligne sont retirés et vos données personnelles effacées. Impossible tant qu’un solde, un retrait ou une vente est en cours."
+        confirmLabel="Supprimer définitivement"
+        destructive
+        reasonLabel="Votre mot de passe"
+        minLength={1}
+        secureReason
+        onClose={() => setDeleteOpen(false)}
+        onSubmit={async (password) => {
+          await authService.deleteAccount(password);
+          await signOut();
+        }}
+      />
     </SafeAreaView>
   );
 }

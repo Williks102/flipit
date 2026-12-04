@@ -50,7 +50,7 @@ class ItemAdminController extends Controller
 
     public function show(Item $item): JsonResponse
     {
-        $item->load('seller:id,full_name,rating,city,commune,avatar_url');
+        $item->load('seller:id,full_name,rating,reviews_count,verification_status,city,commune,avatar_url');
 
         return response()->json(['data' => (new ItemResource($item))->resolve()]);
     }
@@ -79,7 +79,7 @@ class ItemAdminController extends Controller
         ]);
 
         AdminAuditLog::record($admin, 'item.create', 'item', $item->id, ['title' => $item->title]);
-        $item->load('seller:id,full_name,rating,city,commune,avatar_url');
+        $item->load('seller:id,full_name,rating,reviews_count,verification_status,city,commune,avatar_url');
 
         return response()->json(['data' => (new ItemResource($item))->resolve()], 201);
     }
@@ -129,7 +129,7 @@ class ItemAdminController extends Controller
 
         $item->update($data);
         AdminAuditLog::record($request->user(), 'item.update', 'item', $item->id, ['title' => $item->title, 'fields' => array_keys($data)]);
-        $item->load('seller:id,full_name,rating,city,commune,avatar_url');
+        $item->load('seller:id,full_name,rating,reviews_count,verification_status,city,commune,avatar_url');
 
         return response()->json(['data' => (new ItemResource($item))->resolve()]);
     }

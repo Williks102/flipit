@@ -1,4 +1,6 @@
 import type {
+  AdminReport,
+  AdminVerification,
   AdminWithdrawal,
   Item,
   AdminCategory,
@@ -20,8 +22,8 @@ export const adminService = {
 
   orders: (query: Query) => api<Page<AdminOrder>>('/admin/orders', { query }),
   order: (id: string) => api<{ data: AdminOrder }>(`/admin/orders/${id}`).then((r) => r.data),
-  refundOrder: (id: string, note: string) =>
-    api<{ data: AdminOrder }>(`/admin/orders/${id}/refund`, { method: 'POST', body: { note } }).then((r) => r.data),
+  refundOrder: (id: string, note: string, amount?: number) =>
+    api<{ data: AdminOrder }>(`/admin/orders/${id}/refund`, { method: 'POST', body: { note, ...(amount !== undefined ? { amount } : {}) } }).then((r) => r.data),
   releaseOrder: (id: string, note: string) =>
     api<{ data: AdminOrder }>(`/admin/orders/${id}/release`, { method: 'POST', body: { note } }).then((r) => r.data),
   declineCancellation: (id: string, note: string) =>
@@ -57,4 +59,14 @@ export const adminService = {
     api<{ data: AdminWithdrawal }>(`/admin/withdrawals/${id}/reject`, { method: 'POST', body: { reason } }).then((r) => r.data),
 
   audit: () => api<{ data: AuditEntry[] }>('/admin/audit').then((r) => r.data),
+
+  reports: (query: Query) => api<Page<AdminReport>>('/admin/reports', { query }),
+  handleReport: (id: string, status: 'resolved' | 'dismissed', note: string) =>
+    api<{ data: AdminReport }>(`/admin/reports/${id}/handle`, { method: 'POST', body: { status, note } }).then((r) => r.data),
+
+  verifications: (query: Query) => api<Page<AdminVerification>>('/admin/verifications', { query }),
+  verificationDocument: (userId: string) => api<{ data: { url: string } }>(`/admin/verifications/${userId}/document`).then((r) => r.data.url),
+  approveVerification: (userId: string) => api<{ data: AdminVerification }>(`/admin/verifications/${userId}/approve`, { method: 'POST' }).then((r) => r.data),
+  rejectVerification: (userId: string, reason: string) =>
+    api<{ data: AdminVerification }>(`/admin/verifications/${userId}/reject`, { method: 'POST', body: { reason } }).then((r) => r.data),
 };

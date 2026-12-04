@@ -63,9 +63,9 @@ class OrderSettlement
      * @throws PaymentGatewayException si le prestataire de paiement refuse : rien n'est alors modifié
      * @throws ValidationException si la commande n'est plus remboursable
      */
-    public function refund(Order $order, string $note, string $announcement = "La commande est annulée : l'acheteur est remboursé."): Order
+    public function refund(Order $order, string $note, string $announcement = "La commande est annulée : l'acheteur est remboursé.", ?int $amount = null): Order
     {
-        return DB::transaction(function () use ($order, $note, $announcement) {
+        return DB::transaction(function () use ($order, $note, $announcement, $amount) {
             $locked = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
 
             if (! in_array($locked->status, Order::REFUNDABLE_STATUSES, true)) {
@@ -73,7 +73,11 @@ class OrderSettlement
             }
 
             // D'abord le prestataire : si le remboursement échoue, la transaction est annulée et rien ne change
-            $attributes = $this->payments->refundPayment($locked);
+            if ($amount !== null && ($amount < 1 || $amount > (int) round((float) $locked->total_paid))) {
+                throw ValidationException::withMessages(['amount' => ['Le montant doit être compris entre 1 et le total payé.']]);
+            }
+
+            $attributes = $this->payments->refundPayment($locked, $amount);
 
             $locked->update($attributes + ['status' => 'refunded', 'resolution_note' => $note]);
             Item::whereKey($locked->item_id)->lockForUpdate()->update(['status' => 'available']);

@@ -7,6 +7,7 @@ use App\Models\Conversation;
 use App\Models\Item;
 use App\Models\Message;
 use App\Models\Order;
+use App\Services\AdminAlerts;
 use App\Services\FeexPayService;
 use App\Services\OrderPayments;
 use App\Models\User;
@@ -128,12 +129,13 @@ class OrderController extends Controller
             // On garde la trace : le prestataire a pu créer la transaction même si sa réponse s'est perdue.
             // Si elle est payée un jour, le webhook la rembourse (voir WebhookController).
             $order->update(['status' => 'cancelled', 'resolution_note' => "{$provider}_initialize_failed"]);
+            AdminAlerts::push('Paiement indisponible', ucfirst($provider).' ne répond pas : un acheteur n\'a pas pu payer.', 'admin_payments');
 
             return response()->json(['message' => 'Le paiement est momentanément indisponible. Réessayez dans un instant.'], 502);
         }
 
         return response()->json([
-            'data' => $this->present($order->load(['item:id,title,images', 'buyer:id,full_name,avatar_url', 'seller:id,full_name,avatar_url']), $buyer->id),
+            'data' => $this->present($this->withRelations($order), $buyer->id),
             'provider' => $provider,
             // Paystack : page de paiement à ouvrir. FeexPay : null, le client valide sur son téléphone (push USSD)
             'authorization_url' => $authorizationUrl,
@@ -180,7 +182,7 @@ class OrderController extends Controller
         $userId = $request->user()->id;
 
         $orders = Order::query()
-            ->with(['item:id,title,images', 'buyer:id,full_name,avatar_url', 'seller:id,full_name,avatar_url'])
+            ->with(['item:id,title,images', 'buyer:id,full_name,avatar_url', 'seller:id,full_name,avatar_url', 'reviews:id,order_id,reviewer_id,rating,comment'])
             ->where(fn ($q) => $q->where('buyer_id', $userId)->orWhere('seller_id', $userId))
             ->when($request->query('role') === 'buyer', fn ($q) => $q->where('buyer_id', $userId))
             ->when($request->query('role') === 'seller', fn ($q) => $q->where('seller_id', $userId))
@@ -208,7 +210,7 @@ class OrderController extends Controller
             $order->refresh();
         }
 
-        return response()->json(['data' => $this->present($order->load(['item:id,title,images', 'buyer:id,full_name,avatar_url', 'seller:id,full_name,avatar_url']), $userId)]);
+        return response()->json(['data' => $this->present($this->withRelations($order), $userId)]);
     }
 
     /**
@@ -465,6 +467,7 @@ class OrderController extends Controller
             'paystack_reference' => $isBuyer ? $order->paystack_reference : null,
             'dispute_reason' => $order->dispute_reason,
             'resolution_note' => $order->resolution_note,
+            'my_review' => ($mine = $order->reviews->firstWhere('reviewer_id', $viewerId)) ? ['rating' => $mine->rating, 'comment' => $mine->comment] : null,
             'cancellation_requested_at' => $order->cancellation_requested_at,
             'cancellation_reason' => $order->cancellation_reason,
             'created_at' => $order->created_at,
@@ -474,6 +477,6 @@ class OrderController extends Controller
 
     private function withRelations(Order $order): Order
     {
-        return $order->load(['item:id,title,images', 'buyer:id,full_name,avatar_url', 'seller:id,full_name,avatar_url']);
+        return $order->load(['item:id,title,images', 'buyer:id,full_name,avatar_url', 'seller:id,full_name,avatar_url', 'reviews:id,order_id,reviewer_id,rating,comment']);
     }
 }

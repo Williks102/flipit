@@ -15,6 +15,8 @@ interface UploadSignature {
   folder: string;
   signature: string;
   upload_url: string;
+  /** « authenticated » pour une pièce d'identité (livraison privée). */
+  type?: string;
 }
 
 export class UploadError extends Error {}
@@ -59,6 +61,7 @@ async function uploadNative(url: string, uri: string, signature: UploadSignature
       timestamp: String(signature.timestamp),
       folder: signature.folder,
       signature: signature.signature,
+      ...(signature.type ? { type: signature.type } : {}),
     },
   });
   return { status: result.status, body: result.body };
@@ -77,6 +80,7 @@ async function uploadFetch(url: string, uri: string, signature: UploadSignature)
   form.append('timestamp', String(signature.timestamp));
   form.append('folder', signature.folder);
   form.append('signature', signature.signature);
+  if (signature.type) form.append('type', signature.type);
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), UPLOAD_TIMEOUT_MS);
@@ -98,10 +102,10 @@ async function uploadFetch(url: string, uri: string, signature: UploadSignature)
  * Sur téléphone, deux moyens indépendants sont essayés (envoi natif, puis fetch) : si le premier
  * échoue à cause du téléphone ou de React Native, le second prend le relais.
  */
-export async function uploadPhoto(uri: string): Promise<string> {
+export async function uploadPhoto(uri: string, purpose?: 'identity'): Promise<string> {
   let signature: UploadSignature;
   try {
-    signature = await api<UploadSignature>('/uploads/signature', { method: 'POST' });
+    signature = await api<UploadSignature>('/uploads/signature', { method: 'POST', ...(purpose ? { body: { purpose } } : {}) });
   } catch (error) {
     console.warn('[upload] signature refusée', error);
     if (error instanceof ApiError) {
