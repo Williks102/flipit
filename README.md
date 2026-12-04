@@ -199,3 +199,10 @@ Routes `/api/admin/*` (`auth:sanctum` + rôle admin ; un compte suspendu ne peut
 - Les comptes vendeurs ont un mot de passe aléatoire inconnu : personne ne peut s'y connecter. Pour les retirer : supprimer les utilisateurs `*@flipit.test` (leurs articles disparaissent avec eux).
 
 Il n'y a pas de rôles acheteur/vendeur : tout compte peut acheter et vendre.
+
+## Suivi des paiements et des erreurs
+
+- **Où voir les paiements en échec** : onglet admin « Remboursements » → filtre **Paiements en échec** (30 derniers jours), et tuile « Paiements en échec (7 j) » du tableau de bord. Chaque ligne indique la cause (`resolution_note`) : prestataire en panne à l'initialisation (`paystack_initialize_failed`, `feexpay_initialize_failed`), paiement refusé (`feexpay_payment_failed`), montant inattendu, double paiement, paiement sur commande annulée ou inconnue. Les commandes « Paiement en attente » restées sans suite se lisent dans le filtre « Toutes ».
+- **Alertes** : une notification push part aux administrateurs quand le prestataire est indisponible, quand un paiement anormal est remboursé automatiquement, et quand un remboursement échoue.
+- **Remboursement partiel** : l'admin peut saisir un montant inférieur au total (frais du réseau déduits) ; `orders.refunded_amount` le garde, Paystack reçoit `amount`, FeexPay le transfert correspondant.
+- **Sentry (facultatif)** : renseigner `SENTRY_LARAVEL_DSN` sur Render. Les exceptions et tous les journaux de niveau `error` et plus (`LOG_STACK=stderr,sentry`) y remontent, sans donnée personnelle. Sans DSN, rien n'est envoyé.

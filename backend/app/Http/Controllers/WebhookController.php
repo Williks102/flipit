@@ -6,6 +6,7 @@ use App\Exceptions\PaystackException;
 use App\Models\FeexPayDelivery;
 use App\Models\Order;
 use App\Models\User;
+use App\Services\AdminAlerts;
 use App\Services\OrderPayments;
 use App\Services\PaystackService;
 use App\Services\PushNotifier;
@@ -84,6 +85,8 @@ class WebhookController extends Controller
                         ->whereIn('status', ['pending_payment', 'cancelled'])
                         ->update(['status' => 'refunded', 'resolution_note' => $outcome['refund']]);
                 }
+
+                AdminAlerts::push('Paiement remboursé', 'Un paiement Paystack anormal a été remboursé automatiquement.', 'admin_payments');
             } catch (PaystackException $e) {
                 Log::error('Remboursement Paystack échoué', ['reference' => $reference, 'cause' => $outcome['refund'], 'error' => $e->getMessage()]);
 

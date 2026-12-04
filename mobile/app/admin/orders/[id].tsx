@@ -11,7 +11,7 @@ import { LoadingView } from '@/components/ui/LoadingView';
 import { ReasonSheet } from '@/components/ui/ReasonSheet';
 import { ADMIN_KEY, useAdminOrder } from '@/hooks/useAdmin';
 import { useToast } from '@/hooks/useToast';
-import { ORDER_STATUS, formatDateTime, formatPrice } from '@/lib/format';
+import { ORDER_STATUS, PAYMENT_ISSUE, formatDateTime, formatPrice } from '@/lib/format';
 import type { AdminOrder, AdminParty } from '@/lib/types';
 import { ApiError } from '@/services/api';
 import { adminService } from '@/services/admin';
@@ -67,6 +67,19 @@ export default function AdminOrderScreen() {
         <View className="gap-1 rounded-2xl border border-amber-300 bg-amber-50 p-4" accessibilityRole="alert">
           <Text className="text-sm font-bold text-amber-800">Annulation demandée par le vendeur · {formatDateTime(order.cancellation_requested_at)}</Text>
           <Text className="text-base leading-6 text-ink">{order.cancellation_reason}</Text>
+        </View>
+      ) : null}
+
+      {order.resolution_note && PAYMENT_ISSUE[order.resolution_note] ? (
+        <View className="gap-1 rounded-2xl border border-amber-300 bg-amber-50 p-4" accessibilityRole="alert">
+          <Text className="text-sm font-bold text-amber-800">Incident de paiement</Text>
+          <Text className="text-base leading-6 text-ink">{PAYMENT_ISSUE[order.resolution_note]}</Text>
+        </View>
+      ) : null}
+
+      {order.refunded_amount && Number(order.refunded_amount) < Number(order.total_paid) ? (
+        <View className="rounded-2xl bg-surface p-4">
+          <Text className="text-sm text-ink">Remboursé : {formatPrice(order.refunded_amount, order.currency)} sur {formatPrice(order.total_paid, order.currency)} payés.</Text>
         </View>
       ) : null}
 
@@ -132,12 +145,16 @@ export default function AdminOrderScreen() {
       <ReasonSheet
         visible={sheet === 'refund'}
         title="Rembourser l’acheteur ?"
-        message={`${formatPrice(order.total_paid, order.currency)} seront remboursés à ${order.buyer?.full_name ?? 'l’acheteur'} et l’article sera de nouveau en vente. Le vendeur ne sera pas payé.`}
+        message={`Jusqu’à ${formatPrice(order.total_paid, order.currency)} seront remboursés à ${order.buyer?.full_name ?? 'l’acheteur'} et l’article sera de nouveau en vente. Le vendeur ne sera pas payé. Pour un transfert Mobile Money, vous pouvez déduire les frais du réseau.`}
         confirmLabel="Rembourser"
         destructive
         reasonLabel="Raison de la décision"
+        amountField={{ label: 'Montant à rembourser (FCFA)', initial: Math.round(Number(order.total_paid)), max: Math.round(Number(order.total_paid)) }}
         onClose={() => setSheet(null)}
-        onSubmit={async (note) => applied(await adminService.refundOrder(order.id, note), 'Acheteur remboursé')}
+        onSubmit={async (note, amount) => {
+          const full = Math.round(Number(order.total_paid));
+          applied(await adminService.refundOrder(order.id, note, amount !== undefined && amount < full ? amount : undefined), 'Acheteur remboursé');
+        }}
       />
       <ReasonSheet
         visible={sheet === 'decline'}

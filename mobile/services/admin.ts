@@ -20,8 +20,8 @@ export const adminService = {
 
   orders: (query: Query) => api<Page<AdminOrder>>('/admin/orders', { query }),
   order: (id: string) => api<{ data: AdminOrder }>(`/admin/orders/${id}`).then((r) => r.data),
-  refundOrder: (id: string, note: string) =>
-    api<{ data: AdminOrder }>(`/admin/orders/${id}/refund`, { method: 'POST', body: { note } }).then((r) => r.data),
+  refundOrder: (id: string, note: string, amount?: number) =>
+    api<{ data: AdminOrder }>(`/admin/orders/${id}/refund`, { method: 'POST', body: { note, ...(amount !== undefined ? { amount } : {}) } }).then((r) => r.data),
   releaseOrder: (id: string, note: string) =>
     api<{ data: AdminOrder }>(`/admin/orders/${id}/release`, { method: 'POST', body: { note } }).then((r) => r.data),
   declineCancellation: (id: string, note: string) =>

@@ -19,9 +19,11 @@ interface ReasonSheetProps {
   /** Valeur pré-remplie (ex. nom actuel d'une catégorie à renommer). */
   initialValue?: string;
   minLength?: number;
+  /** Champ « montant » facultatif (ex. rembourser moins que le total) : préRempli avec `initial`, plafonné à `max`. */
+  amountField?: { label: string; initial: number; max: number };
   onClose: () => void;
   /** Exécute l'action ; peut lever une ApiError dont le message est affiché dans la feuille. */
-  onSubmit: (reason: string) => Promise<void>;
+  onSubmit: (reason: string, amount?: number) => Promise<void>;
 }
 
 /**
@@ -38,20 +40,23 @@ export function ReasonSheet({
   reasonLabel = 'Motif',
   initialValue = '',
   minLength = 3,
+  amountField,
   onClose,
   onSubmit,
 }: ReasonSheetProps) {
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [amount, setAmount] = useState('');
 
   useEffect(() => {
     if (visible) {
+      setAmount(amountField ? String(amountField.initial) : '');
       setReason(initialValue);
       setError(null);
       setLoading(false);
     }
-  }, [visible, initialValue]);
+  }, [visible, initialValue, amountField?.initial]);
 
   async function submit() {
     const text = reason.trim();
@@ -59,12 +64,17 @@ export function ReasonSheet({
       setError(reasonLabel === 'Nom' ? `${reasonLabel} : ${minLength} caractères minimum.` : `Expliquez en quelques mots (${minLength} caractères minimum).`);
       return;
     }
+    const value = amountField ? Number(amount.replace(/\s/g, '')) : undefined;
+    if (amountField && (!Number.isInteger(value) || (value as number) < 1 || (value as number) > amountField.max)) {
+      setError(`${amountField.label} : un montant entre 1 et ${amountField.max}.`);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
-      await onSubmit(text);
+      await onSubmit(text, value);
     } catch (e) {
-      setError(e instanceof ApiError ? (e.fieldError('reason') ?? e.fieldError('note') ?? e.message) : 'Action impossible. Réessayez.');
+      setError(e instanceof ApiError ? (e.fieldError('reason') ?? e.fieldError('note') ?? e.fieldError('amount') ?? e.message) : 'Action impossible. Réessayez.');
       setLoading(false);
     }
   }
@@ -78,6 +88,18 @@ export function ReasonSheet({
             <Text className="text-xl font-bold text-navy">{title}</Text>
             {message ? <Text className="text-sm leading-5 text-muted">{message}</Text> : null}
           </View>
+
+          {amountField ? (
+            <TextField
+              label={amountField.label}
+              value={amount}
+              onChangeText={(text) => {
+                setAmount(text.replace(/[^0-9]/g, ''));
+                setError(null);
+              }}
+              keyboardType="number-pad"
+            />
+          ) : null}
 
           {requireReason ? (
             <TextField

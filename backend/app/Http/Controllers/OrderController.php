@@ -7,6 +7,7 @@ use App\Models\Conversation;
 use App\Models\Item;
 use App\Models\Message;
 use App\Models\Order;
+use App\Services\AdminAlerts;
 use App\Services\FeexPayService;
 use App\Services\OrderPayments;
 use App\Models\User;
@@ -128,6 +129,7 @@ class OrderController extends Controller
             // On garde la trace : le prestataire a pu créer la transaction même si sa réponse s'est perdue.
             // Si elle est payée un jour, le webhook la rembourse (voir WebhookController).
             $order->update(['status' => 'cancelled', 'resolution_note' => "{$provider}_initialize_failed"]);
+            AdminAlerts::push('Paiement indisponible', ucfirst($provider).' ne répond pas : un acheteur n\'a pas pu payer.', 'admin_payments');
 
             return response()->json(['message' => 'Le paiement est momentanément indisponible. Réessayez dans un instant.'], 502);
         }

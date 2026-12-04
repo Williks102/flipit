@@ -203,7 +203,7 @@ export interface AdminStats {
   items: { available: number; reserved: number; sold: number };
   orders: Record<OrderStatus, number>;
   money: { currency: string; in_escrow: number; sales_volume: number; platform_fees: number; sellers_wallets: number };
-  attention: { disputed_orders: number; stuck_orders: number; cancellation_requests: number; failed_refunds: number; pending_withdrawals: number; stuck_after_days: number };
+  attention: { disputed_orders: number; stuck_orders: number; cancellation_requests: number; failed_refunds: number; payment_issues: number; pending_withdrawals: number; stuck_after_days: number };
 }
 
 export interface AdminParty {
@@ -232,6 +232,8 @@ export interface AdminOrder {
   cancellation_reason: string | null;
   /** Issue du transfert de remboursement FeexPay : pending, successful ou failed. */
   refund_status: 'pending' | 'successful' | 'failed' | null;
+  /** Montant réellement remboursé (inférieur au total si l'admin a déduit des frais). */
+  refunded_amount?: string | null;
   pin_locked: boolean;
   created_at: string;
   completed_at: string | null;

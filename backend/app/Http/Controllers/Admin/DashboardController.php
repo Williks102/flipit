@@ -48,6 +48,7 @@ class DashboardController extends Controller
                 'disputed_orders' => (int) ($ordersByStatus['disputed'] ?? 0),
                 'stuck_orders' => Order::where('status', 'paid_in_escrow')->where('created_at', '<', $stuckSince)->count(),
                 'cancellation_requests' => Order::whereNotNull('cancellation_requested_at')->whereIn('status', Order::AWAITING_HANDOVER_STATUSES)->count(),
+                'payment_issues' => Order::whereIn('resolution_note', Order::PAYMENT_ISSUE_NOTES)->where('created_at', '>=', now()->subDays(7))->count(),
                 'failed_refunds' => Order::where('refund_status', 'failed')->count(),
                 'pending_withdrawals' => Withdrawal::where('status', 'requested')->count(),
                 'stuck_after_days' => (int) config('flipit.stuck_order_days'),

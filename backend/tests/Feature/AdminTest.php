@@ -251,6 +251,48 @@ class AdminTest extends TestCase
         $this->assertCount(1, $this->actingAs($admin)->getJson('/api/admin/orders?attention=1')->json('data'));
     }
 
+    public function test_admin_can_refund_less_than_the_total_paid(): void
+    {
+        $this->fakePaystack();
+        $order = $this->order('paid_in_escrow');
+        $admin = $this->admin();
+
+        $this->actingAs($admin)->postJson("/api/admin/orders/{$order->id}/refund", ['note' => 'Frais déduits', 'amount' => 0])->assertUnprocessable();
+        $this->actingAs($admin)->postJson("/api/admin/orders/{$order->id}/refund", ['note' => 'Frais déduits', 'amount' => 99999])->assertUnprocessable(); // plus que le total payé
+
+        $this->actingAs($admin)->postJson("/api/admin/orders/{$order->id}/refund", ['note' => 'Frais du réseau déduits', 'amount' => 10300])
+            ->assertOk()->assertJsonPath('data.status', 'refunded')->assertJsonPath('data.refunded_amount', '10300.00');
+
+        Http::assertSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/refund') && $r['amount'] === 1030000);
+        $this->assertDatabaseHas('admin_audit_logs', ['action' => 'order.refund', 'target_id' => $order->id]);
+        $this->assertSame('available', $order->item->fresh()->status);
+    }
+
+    public function test_a_full_refund_sends_no_amount_and_records_the_total(): void
+    {
+        $this->fakePaystack();
+        $order = $this->order('paid_in_escrow');
+
+        $this->actingAs($this->admin())->postJson("/api/admin/orders/{$order->id}/refund", ['note' => 'Remboursement complet'])->assertOk()
+            ->assertJsonPath('data.refunded_amount', '10800.00');
+
+        Http::assertSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/refund') && ! isset($r['amount']));
+    }
+
+    public function test_failed_payments_are_listed_and_counted_for_the_admin(): void
+    {
+        $failed = $this->order('cancelled', ['resolution_note' => 'feexpay_payment_failed']);
+        $this->order('refunded', ['resolution_note' => 'duplicate_payment']);
+        $this->order('refunded', ['resolution_note' => 'admin_refund: Vendeur absent']);   // décision admin : pas un incident de paiement
+        $this->order('completed');
+        $admin = $this->admin();
+
+        $this->assertSame(2, $this->actingAs($admin)->getJson('/api/admin/stats')->json('data.attention.payment_issues'));
+        $list = $this->actingAs($admin)->getJson('/api/admin/orders?payment_issue=1')->assertOk()->json('data');
+        $this->assertCount(2, $list);                                   // la commande annulée suite à l'échec est visible
+        $this->assertContains($failed->id, array_column($list, 'id'));
+    }
+
     public function test_admin_can_release_a_disputed_order_and_the_seller_is_paid(): void
     {
         $order = $this->order('disputed');

@@ -37,6 +37,9 @@ services:
         sync: false
       - key: FEEXPAY_WEBHOOK_SECRET
         sync: false
+      # Suivi d'erreurs (facultatif) : créez un projet Laravel sur sentry.io et collez son DSN ici
+      - key: SENTRY_LARAVEL_DSN
+        sync: false
       - key: ADMIN_EMAIL
         sync: false
       - key: ADMIN_PASSWORD
@@ -52,4 +55,6 @@ services:
       - key: QUEUE_CONNECTION
         value: sync
       - key: LOG_CHANNEL
-        value: stderr
+        value: stack
+      - key: LOG_STACK
+        value: stderr,sentry # sans DSN Sentry, le canal sentry ne fait rien

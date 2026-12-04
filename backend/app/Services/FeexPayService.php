@@ -143,14 +143,14 @@ class FeexPayService
      *
      * @return string référence du transfert
      */
-    public function refund(Order $order): string
+    public function refund(Order $order, ?int $amount = null): string
     {
         if (blank($order->payer_network) || blank($order->payer_phone)) {
             throw new FeexPayException('Numéro de remboursement inconnu pour cette commande.');
         }
         $this->assertNetwork($order->payer_network);
 
-        $amount = (int) round((float) $order->total_paid);
+        $amount ??= (int) round((float) $order->total_paid);
 
         try {
             $data = $this->request('post', "/api/payouts/public/{$order->payer_network}", [
