@@ -169,6 +169,25 @@ class ChatTest extends TestCase
         $this->offer($seller, $id, 8500)->assertUnprocessable();                 // il attend une nouvelle offre de l'acheteur
     }
 
+    public function test_an_accepted_offer_is_never_overwritten_and_starts_a_new_round(): void
+    {
+        [$seller, $buyer, $item] = $this->setup2();
+        $id = $this->open($buyer, $item);
+
+        $accepted = $this->offer($buyer, $id, 5000)->json('data.id');
+        $this->actingAs($seller)->patchJson("/api/messages/{$accepted}/offer", ['status' => 'accepted'])->assertOk();
+
+        // une offre ultérieure ne touche pas à l'acceptation
+        $this->offer($buyer, $id, 4000)->assertCreated();
+        $this->assertSame('accepted', \App\Models\Message::find($accepted)->offer_status);
+
+        // le plafond ne compte que la négociation en cours : l'accord remet le compteur à zéro
+        foreach ([9000, 4500, 8500, 5000, 8000] as $i => $amount) {
+            $this->offer($i % 2 === 0 ? $seller : $buyer, $id, $amount)->assertCreated();
+        }
+        $this->offer($buyer, $id, 6000)->assertUnprocessable()->assertJsonPath('message', "Le nombre maximum d'offres échangées est atteint pour cet article.");
+    }
+
     public function test_the_number_of_offers_is_capped_per_conversation(): void
     {
         [$seller, $buyer, $item] = $this->setup2();

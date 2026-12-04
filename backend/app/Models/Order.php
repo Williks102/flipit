@@ -43,6 +43,15 @@ class Order extends Model
         ];
     }
 
+    /**
+     * La remise peut avoir lieu : commande payée et pas terminée, sans demande d'annulation en cours.
+     * Source unique : elle décide à la fois de la saisie du PIN par le vendeur et de l'affichage du PIN à l'acheteur.
+     */
+    public function isHandoverOpen(): bool
+    {
+        return in_array($this->status, self::AWAITING_HANDOVER_STATUSES, true) && $this->cancellation_requested_at === null;
+    }
+
     public function item(): BelongsTo
     {
         return $this->belongsTo(Item::class);

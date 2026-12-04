@@ -16,7 +16,7 @@ import { useChatMessages } from '@/hooks/useChatMessages';
 import { CONVERSATIONS_KEY, useConversation } from '@/hooks/useConversations';
 import { UNREAD_KEY } from '@/hooks/useUnreadCount';
 import { useToast } from '@/hooks/useToast';
-import { formatPrice, isOfferStillValid } from '@/lib/format';
+import { OFFER_ROUND_MAX, formatPrice, isOfferStillValid } from '@/lib/format';
 import { colors } from '@/lib/theme';
 import { ApiError } from '@/services/api';
 import { chatService } from '@/services/chat';
@@ -80,8 +80,15 @@ export default function ChatScreen() {
   // Dernière offre échangée : elle décide qui peut en refaire une (une offre remplace celle en attente de l'autre partie)
   const lastOffer = [...chat.messages].reverse().find((m) => m.type === 'offer');
   const lastIsMine = lastOffer?.sender_id === user?.id;
+  // Négociation en cours : les offres échangées depuis le dernier accord (le serveur applique le même plafond)
+  const offersThisRound = (() => {
+    const offers = chat.messages.filter((m) => m.type === 'offer');
+    const lastAccepted = offers.map((m) => m.offer_status).lastIndexOf('accepted');
+    return offers.length - (lastAccepted + 1);
+  })();
   const canMakeOffer =
     item.status === 'available' &&
+    offersThisRound < OFFER_ROUND_MAX &&
     (isBuyer
       ? !(lastOffer?.offer_status === 'pending' && lastIsMine)
       : !!lastOffer && !lastIsMine && (lastOffer.offer_status === 'pending' || lastOffer.offer_status === 'rejected'));

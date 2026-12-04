@@ -241,7 +241,7 @@ class OrderController extends Controller
                 return ['error' => ["Cette commande n'est pas en attente de remise.", 422]];
             }
 
-            if ($locked->cancellation_requested_at) {
+            if (! $locked->isHandoverOpen()) {
                 return ['error' => ["Une demande d'annulation est en cours d'examen : la remise est suspendue.", 422]];
             }
 
@@ -459,7 +459,7 @@ class OrderController extends Controller
             'currency' => config('flipit.currency'),
             // Le PIN n'est visible que par l'acheteur, qui le remet au vendeur à la livraison
             // Masqué dès que la remise est suspendue (litige ou demande d'annulation) et une fois remboursée
-            'delivery_pin' => $isBuyer && in_array($order->status, ['pending_payment', 'paid_in_escrow', 'shipped', 'delivered'], true) && ! $order->cancellation_requested_at
+            'delivery_pin' => $isBuyer && ($order->status === 'pending_payment' || $order->isHandoverOpen())
                 ? $order->delivery_pin : null,
             'payment_provider' => $order->payment_provider,
             'paystack_reference' => $isBuyer ? $order->paystack_reference : null,
