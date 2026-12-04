@@ -12,7 +12,7 @@ use Illuminate\Validation\Rule;
 
 class OfferController extends Controller
 {
-    /** Le vendeur accepte ou refuse une offre en attente. */
+    /** L'autre partie accepte ou refuse une offre en attente. */
     public function respond(Request $request, Message $message): JsonResponse
     {
         $data = $request->validate(
@@ -23,8 +23,12 @@ class OfferController extends Controller
         $user = $request->user();
         $conversation = Conversation::findOrFail($message->conversation_id);
 
-        if ($conversation->seller_id !== $user->id) {
-            return response()->json(['message' => 'Seul le vendeur peut répondre à une offre.'], 403);
+        // C'est à l'autre partie de répondre : le vendeur à l'offre de l'acheteur, l'acheteur à l'offre du vendeur
+        $responderId = $message->sender_id === $conversation->buyer_id ? $conversation->seller_id : $conversation->buyer_id;
+        if ($responderId !== $user->id) {
+            return response()->json(['message' => $user->id === $message->sender_id
+                ? 'Vous ne pouvez pas répondre à votre propre offre.'
+                : 'Cette offre ne vous concerne pas.'], 403);
         }
 
         $result = DB::transaction(function () use ($message, $conversation, $data, $user) {

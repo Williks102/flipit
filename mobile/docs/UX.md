@@ -39,8 +39,8 @@ Parcours principal : **Explore → (catégorie) → Swipe → like → toast « 
 ### Après avoir choisi un article
 
 1. **Fiche article** : en bas, deux actions pour l'acheteur : **Discuter** (ouvre ou retrouve la conversation) et **Faire une offre** (fenêtre avec 3 montants suggérés à 90 / 80 / 70 % du prix, ou un montant libre). Sur son propre article : « C'est votre article » ; sur un article réservé ou vendu : « N'est plus disponible ».
-2. **Chat** : l'acheteur envoie un message ou une offre ; le vendeur voit « Offre reçue » avec **Accepter** / **Refuser**. L'écran s'actualise tout seul toutes les 4 secondes (pas de temps réel côté serveur). Le serveur ajoute un message système (« Offre acceptée. »).
-3. **Règles** : une seule offre en attente à la fois, strictement inférieure au prix, uniquement par l'acheteur et tant que l'article est disponible. Une offre acceptée devient le prix de la commande au moment de l'achat.
+2. **Chat** : l'acheteur envoie un message ou une offre ; le vendeur voit « Offre reçue » avec **Accepter** / **Refuser** et le bouton **Faire une offre** (montant entre l'offre de l'acheteur et le prix, suggestions au quart, à la moitié et aux trois quarts). L'acheteur répond de la même façon à l'offre du vendeur ; une nouvelle offre marque l'ancienne « Remplacée ». L'écran s'actualise tout seul toutes les 4 secondes (pas de temps réel côté serveur). Le serveur ajoute un message système (« Offre acceptée. »).
+3. **Règles** : une seule offre en attente par auteur, strictement inférieure au prix, 6 offres au maximum par conversation, tant que l'article est disponible ; c'est toujours l'autre partie qui répond. Une offre acceptée devient le prix de la commande au moment de l'achat.
 4. **Achat** : bouton **Acheter** sur la fiche (au prix affiché) ou **Acheter à ce prix** dans le chat après une offre acceptée.
 
 ### Acheter et payer

@@ -111,8 +111,78 @@ class ChatTest extends TestCase
 
         $this->actingAs($buyer)->postJson("/api/conversations/{$id}/messages", ['type' => 'offer', 'offer_amount' => 8000])
             ->assertUnprocessable();
+        // le vendeur ne peut pas faire d'offre plus basse que celle de l'acheteur
         $this->actingAs($seller)->postJson("/api/conversations/{$id}/messages", ['type' => 'offer', 'offer_amount' => 6000])
-            ->assertForbidden();
+            ->assertUnprocessable();
+    }
+
+    private function offer(User $user, string $id, int $amount)
+    {
+        return $this->actingAs($user)->postJson("/api/conversations/{$id}/messages", ['type' => 'offer', 'offer_amount' => $amount]);
+    }
+
+    public function test_seller_answers_an_offer_with_a_higher_offer_that_replaces_it(): void
+    {
+        [$seller, $buyer, $item] = $this->setup2();
+        $id = $this->open($buyer, $item);
+
+        $this->offer($seller, $id, 9000)->assertUnprocessable();                 // pas d'offre du vendeur avant celle de l'acheteur
+        $first = $this->offer($buyer, $id, 6000)->assertCreated()->json('data.id');
+
+        $this->offer($seller, $id, 6000)->assertUnprocessable();                 // doit dépasser l'offre de l'acheteur
+        $this->offer($seller, $id, (int) $item->price)->assertUnprocessable();   // et rester sous le prix affiché
+        $second = $this->offer($seller, $id, 8000)->assertCreated()->assertJsonPath('data.offer_status', 'pending')->json('data.id');
+
+        $this->assertSame('replaced', \App\Models\Message::find($first)->offer_status);
+        $this->offer($seller, $id, 8500)->assertUnprocessable();                 // une seule offre en attente de sa part
+
+        // l'acheteur répond à l'offre du vendeur ; le vendeur ne peut pas répondre à sa propre offre
+        $this->actingAs($seller)->patchJson("/api/messages/{$second}/offer", ['status' => 'accepted'])->assertForbidden();
+        $this->actingAs($buyer)->patchJson("/api/messages/{$second}/offer", ['status' => 'accepted'])
+            ->assertOk()->assertJsonPath('data.offer_status', 'accepted');
+        $this->assertDatabaseHas('messages', ['conversation_id' => $id, 'type' => 'system', 'content' => 'Offre acceptée.']);
+    }
+
+    public function test_buyer_can_reply_to_the_sellers_offer_with_a_new_lower_offer(): void
+    {
+        [$seller, $buyer, $item] = $this->setup2();
+        $id = $this->open($buyer, $item);
+
+        $this->offer($buyer, $id, 6000)->assertCreated();
+        $sellerOffer = $this->offer($seller, $id, 9000)->assertCreated()->json('data.id');
+
+        $this->offer($buyer, $id, 9500)->assertUnprocessable();                  // pas plus haut que l'offre du vendeur
+        $this->offer($buyer, $id, 7500)->assertCreated();
+        $this->assertSame('replaced', \App\Models\Message::find($sellerOffer)->offer_status);
+    }
+
+    public function test_seller_can_make_an_offer_after_rejecting_the_buyers_offer_but_not_twice_in_a_row(): void
+    {
+        [$seller, $buyer, $item] = $this->setup2();
+        $id = $this->open($buyer, $item);
+
+        $buyerOffer = $this->offer($buyer, $id, 5000)->json('data.id');
+        $this->actingAs($seller)->patchJson("/api/messages/{$buyerOffer}/offer", ['status' => 'rejected'])->assertOk();
+
+        $this->offer($seller, $id, 8000)->assertCreated();
+        $this->actingAs($buyer)->patchJson('/api/messages/'.\App\Models\Message::where('offer_amount', 8000)->value('id').'/offer', ['status' => 'rejected'])->assertOk();
+        $this->offer($seller, $id, 8500)->assertUnprocessable();                 // il attend une nouvelle offre de l'acheteur
+    }
+
+    public function test_the_number_of_offers_is_capped_per_conversation(): void
+    {
+        [$seller, $buyer, $item] = $this->setup2();
+        $id = $this->open($buyer, $item);
+
+        // 3 allers-retours : 6 offres
+        $this->offer($buyer, $id, 4000)->assertCreated();
+        $this->offer($seller, $id, 9000)->assertCreated();
+        $this->offer($buyer, $id, 5000)->assertCreated();
+        $this->offer($seller, $id, 8500)->assertCreated();
+        $this->offer($buyer, $id, 6000)->assertCreated();
+        $this->offer($seller, $id, 8000)->assertCreated();
+
+        $this->offer($buyer, $id, 7000)->assertUnprocessable()->assertJsonPath('message', "Le nombre maximum d'offres échangées est atteint pour cet article.");
     }
 
     public function test_offer_must_be_positive_and_below_price(): void
@@ -135,7 +205,7 @@ class ChatTest extends TestCase
         $offer = $this->actingAs($buyer)->postJson("/api/conversations/{$id}/messages", ['type' => 'offer', 'offer_amount' => 7000])
             ->json('data.id');
 
-        $this->actingAs($buyer)->patchJson("/api/messages/{$offer}/offer", ['status' => 'accepted'])->assertForbidden();
+        $this->actingAs($buyer)->patchJson("/api/messages/{$offer}/offer", ['status' => 'accepted'])->assertForbidden();   // pas à l'auteur de répondre
         $this->actingAs($seller)->patchJson("/api/messages/{$offer}/offer", ['status' => 'maybe'])->assertUnprocessable();
 
         $this->actingAs($seller)->patchJson("/api/messages/{$offer}/offer", ['status' => 'accepted'])

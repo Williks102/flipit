@@ -9,8 +9,10 @@ import type { ChatMessage, OfferStatus } from '@/lib/types';
 interface MessageBubbleProps {
   message: ChatMessage;
   mine: boolean;
-  /** Le vendeur de l'article peut répondre aux offres en attente. */
+  /** L'autre partie (pas l'auteur) peut répondre à une offre en attente. */
   canRespondToOffer: boolean;
+  /** Qui doit répondre à une offre que j'ai faite : « du vendeur » ou « de l'acheteur ». */
+  responderLabel?: string;
   onRespond: (messageId: string, answer: 'accepted' | 'rejected') => Promise<void>;
 }
 
@@ -18,9 +20,10 @@ const OFFER_STATUS: Record<OfferStatus, { label: string; tone: 'warning' | 'succ
   pending: { label: 'En attente', tone: 'warning' },
   accepted: { label: 'Acceptée', tone: 'success' },
   rejected: { label: 'Refusée', tone: 'neutral' },
+  replaced: { label: 'Remplacée', tone: 'neutral' },
 };
 
-export function MessageBubble({ message, mine, canRespondToOffer, onRespond }: MessageBubbleProps) {
+export function MessageBubble({ message, mine, canRespondToOffer, responderLabel = 'du vendeur', onRespond }: MessageBubbleProps) {
   const [answering, setAnswering] = useState<'accepted' | 'rejected' | null>(null);
   const time = formatMessageTime(message.created_at);
 
@@ -65,7 +68,7 @@ export function MessageBubble({ message, mine, canRespondToOffer, onRespond }: M
             </View>
           ) : null}
           {message.offer_status === 'pending' && mine ? (
-            <Text className="text-xs text-muted">En attente de la réponse du vendeur.</Text>
+            <Text className="text-xs text-muted">En attente de la réponse {responderLabel}.</Text>
           ) : null}
           <Text className="self-end text-xs text-muted">{time}</Text>
         </View>

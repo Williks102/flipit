@@ -148,6 +148,18 @@ class PaymentTest extends TestCase
         $this->assertSame('7650.00', $order->total_paid);
     }
 
+    public function test_checkout_uses_the_price_of_a_sellers_offer_accepted_by_the_buyer(): void
+    {
+        $this->fakePaystackOk();
+        $buyer = User::factory()->create();
+        $item = $this->item();
+        $conversation = Conversation::create(['item_id' => $item->id, 'buyer_id' => $buyer->id, 'seller_id' => $item->seller_id, 'last_message_at' => now()]);
+        $conversation->messages()->create(['sender_id' => $item->seller_id, 'type' => 'offer', 'offer_amount' => 8500, 'offer_status' => 'accepted']);
+
+        $this->actingAs($buyer)->getJson('/api/orders/quote?item_id='.$item->id)
+            ->assertOk()->assertJsonPath('data.negotiated', true)->assertJsonPath('data.item_price', 8500);
+    }
+
     public function test_pending_or_rejected_offers_do_not_change_the_price(): void
     {
         $this->fakePaystackOk();

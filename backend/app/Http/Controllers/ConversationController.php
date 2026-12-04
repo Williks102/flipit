@@ -162,17 +162,46 @@ class ConversationController extends Controller
             if ($type === 'offer') {
                 $item = Item::findOrFail($locked->item_id);
 
-                if ($user->id !== $locked->buyer_id) {
-                    return ['error' => ['Seul l\'acheteur peut faire une offre.', 403]];
-                }
                 if ($item->status !== 'available') {
                     return ['error' => ["Cet article n'est plus disponible.", 422]];
                 }
-                if ((float) $data['offer_amount'] >= (float) $item->price) {
+
+                $amount = (float) $data['offer_amount'];
+                if ($amount >= (float) $item->price) {
                     return ['error' => ["L'offre doit être inférieure au prix de l'article.", 422]];
                 }
-                if ($locked->messages()->where('type', 'offer')->where('offer_status', 'pending')->exists()) {
+
+                $offers = $locked->messages()->where('type', 'offer')->latest('created_at')->latest('id')->get();
+                $last = $offers->first();
+                $isBuyer = $user->id === $locked->buyer_id;
+
+                if ($offers->count() >= (int) config('flipit.offer_max_per_conversation')) {
+                    return ['error' => ["Le nombre maximum d'offres échangées est atteint pour cet article.", 422]];
+                }
+                if ($last?->offer_status === 'pending' && $last->sender_id === $user->id) {
                     return ['error' => ['Une offre est déjà en attente de réponse.', 422]];
+                }
+
+                if ($isBuyer) {
+                    // Face à une offre du vendeur en attente, l'acheteur peut en faire une nouvelle, plus basse
+                    if ($last?->offer_status === 'pending' && $amount >= (float) $last->offer_amount) {
+                        return ['error' => ["Votre offre doit être inférieure à celle du vendeur ({$this->formatAmount($last->offer_amount)}).", 422]];
+                    }
+                } else {
+                    // Le vendeur répond à une offre de l'acheteur (en attente ou refusée) par sa propre offre, plus haute
+                    if (! $last || $last->sender_id !== $locked->buyer_id || $last->offer_status === 'accepted') {
+                        return ['error' => [$last?->offer_status === 'accepted'
+                            ? 'Cette offre a déjà été acceptée.'
+                            : "Vous pourrez faire une offre quand l'acheteur en aura fait une.", 422]];
+                    }
+                    if ($amount <= (float) $last->offer_amount) {
+                        return ['error' => ["Votre offre doit dépasser celle de l'acheteur ({$this->formatAmount($last->offer_amount)}).", 422]];
+                    }
+                }
+
+                // La nouvelle offre remplace l'offre en attente de l'autre partie
+                if ($last?->offer_status === 'pending') {
+                    $last->update(['offer_status' => 'replaced']);
                 }
             }
 
@@ -195,6 +224,11 @@ class ConversationController extends Controller
         }
 
         return response()->json(['data' => $result['message']->toApiArray()], 201);
+    }
+
+    private function formatAmount(mixed $amount): string
+    {
+        return number_format((float) $amount, 0, ',', ' ').' FCFA';
     }
 
     private function denyNonParticipant(Request $request, Conversation $conversation): ?JsonResponse
