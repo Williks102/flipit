@@ -17,6 +17,7 @@ class AuthTest extends TestCase
             'email' => 'awa@example.com',
             'phone' => '+2250700000000',
             'password' => 'motdepasse123',
+            'accept_terms' => true,
         ], $override);
     }
 

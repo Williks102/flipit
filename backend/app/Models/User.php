@@ -25,7 +25,15 @@ class User extends Authenticatable
     ];
 
     // is_admin et blocked_at ne sont volontairement PAS dans $fillable : ni l'inscription ni le profil ne peuvent les modifier
-    protected $hidden = ['password_hash'];
+    protected $hidden = ['password_hash', 'verification_document_id', 'verification_note'];
+
+    // is_verified : badge « vendeur vérifié » exposé aux autres utilisateurs, sans rien dévoiler du dossier
+    protected $appends = ['is_verified'];
+
+    public function getIsVerifiedAttribute(): bool
+    {
+        return $this->verification_status === 'approved';
+    }
 
     public function items(): \Illuminate\Database\Eloquent\Relations\HasMany
     {
@@ -50,6 +58,10 @@ class User extends Authenticatable
             'wallet_balance' => 'decimal:2',
             'is_admin' => 'boolean',
             'blocked_at' => 'datetime',
+            'verification_submitted_at' => 'datetime',
+            'verified_at' => 'datetime',
+            'terms_accepted_at' => 'datetime',
+            'deleted_at' => 'datetime',
         ];
     }
 }

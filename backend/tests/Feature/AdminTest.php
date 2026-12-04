@@ -80,7 +80,7 @@ class AdminTest extends TestCase
     {
         $response = $this->postJson('/api/auth/register', [
             'full_name' => 'Pirate', 'email' => 'pirate@example.com', 'phone' => '+2250700000999', 'password' => 'motdepasse123',
-            'is_admin' => true, 'blocked_at' => null,
+            'is_admin' => true, 'blocked_at' => null, 'accept_terms' => true,
         ])->assertCreated();
 
         $this->assertFalse((bool) User::find($response->json('user.id'))->is_admin);

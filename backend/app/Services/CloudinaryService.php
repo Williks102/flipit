@@ -47,6 +47,74 @@ class CloudinaryService
         return $this->isConfigured() && str_starts_with($publicId, trim((string) config('services.cloudinary.items_folder'), '/ ').'/');
     }
 
+    /** Dossier privé des pièces d'identité d'un vendeur : flipit/ids/<user_id> (livraison « authenticated »). */
+    public function identityFolderFor(string $userId): string
+    {
+        return 'flipit/ids/'.$userId;
+    }
+
+    /** Identifiant public valide pour une pièce d'identité de ce vendeur. */
+    public function identityPublicIdPattern(string $userId): string
+    {
+        return '/^'.preg_quote($this->identityFolderFor($userId), '/').'\/[A-Za-z0-9_-]{1,100}$/';
+    }
+
+    /**
+     * Upload signé d'une pièce d'identité : type « authenticated », donc jamais accessible par une simple URL publique.
+     *
+     * @return array<string, mixed>
+     */
+    public function signIdentityUpload(string $userId, ?int $timestamp = null): array
+    {
+        if (! $this->isConfigured()) {
+            throw new RuntimeException('Cloudinary n\'est pas configuré.');
+        }
+
+        $params = ['folder' => $this->identityFolderFor($userId), 'timestamp' => $timestamp ?? time(), 'type' => 'authenticated'];
+
+        return [
+            'cloud_name' => $this->setting('cloud_name'),
+            'api_key' => $this->setting('api_key'),
+            'timestamp' => $params['timestamp'],
+            'folder' => $params['folder'],
+            'type' => 'authenticated',
+            'signature' => $this->sign($params),
+            'upload_url' => 'https://api.cloudinary.com/v1_1/'.$this->setting('cloud_name').'/image/upload',
+        ];
+    }
+
+    /**
+     * URL de consultation (administrateur) d'une pièce « authenticated » : signature = 8 premiers caractères du SHA-1 en
+     * base64 URL-safe de « identifiant.jpg » + secret (https://cloudinary.com/documentation/control_access_to_media).
+     */
+    public function signedIdentityUrl(string $publicId): string
+    {
+        $path = $publicId.'.jpg';
+        $signature = substr(strtr(base64_encode(sha1($path.$this->setting('api_secret'), true)), '+/', '-_'), 0, 8);
+
+        return sprintf('https://res.cloudinary.com/%s/image/authenticated/s--%s--/%s', $this->setting('cloud_name'), $signature, $path);
+    }
+
+    /** Supprime une pièce d'identité chez Cloudinary (après décision). Sans effet bloquant : renvoie false en cas d'échec. */
+    public function destroyIdentity(string $publicId): bool
+    {
+        if (! $this->isConfigured()) {
+            return false;
+        }
+
+        try {
+            $params = ['public_id' => $publicId, 'timestamp' => time(), 'type' => 'authenticated'];
+            $response = \Illuminate\Support\Facades\Http::asForm()->timeout(10)->post(
+                'https://api.cloudinary.com/v1_1/'.$this->setting('cloud_name').'/image/destroy',
+                $params + ['api_key' => $this->setting('api_key'), 'signature' => $this->sign($params)],
+            );
+
+            return $response->successful() && $response->json('result') === 'ok';
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
     /** Dossier réservé à un vendeur, ex : flipit/items/<user_id>. */
     public function folderFor(string $userId): string
     {

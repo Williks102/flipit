@@ -30,6 +30,8 @@ return [
     /*
     | Une offre acceptée n'est valable que ce nombre d'heures après l'acceptation.
     */
+    // Version des conditions d'utilisation et de la politique de confidentialité acceptées à l'inscription
+    'terms_version' => env('TERMS_VERSION', '2026-12'),
     'offer_validity_hours' => (int) env('OFFER_VALIDITY_HOURS', 24),
     // Nombre maximal d'offres échangées (acheteur + vendeur) dans une conversation : 3 allers-retours
     'offer_max_per_conversation' => (int) env('OFFER_MAX_PER_CONVERSATION', 6),

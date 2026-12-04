@@ -73,6 +73,7 @@ class UserAdminController extends Controller
             'rating' => $user->rating,
             'wallet_balance' => $user->wallet_balance,
             'is_admin' => $user->is_admin,
+            'verification_status' => $user->verification_status,
             'blocked_at' => $user->blocked_at,
             'items_count' => $user->items_count ?? null,
             'created_at' => $user->created_at,

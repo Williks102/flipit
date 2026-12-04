@@ -62,6 +62,11 @@ class Order extends Model
         return in_array($this->status, self::AWAITING_HANDOVER_STATUSES, true) && $this->cancellation_requested_at === null;
     }
 
+    public function reviews(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(Review::class);
+    }
+
     public function item(): BelongsTo
     {
         return $this->belongsTo(Item::class);
