@@ -38,6 +38,9 @@ export function suggestedOffers(price: string | number): number[] {
     .filter((amount, index, all) => amount < base && all.indexOf(amount) === index);
 }
 
+/** Offres maximum dans une négociation (3 allers-retours) : miroir de `offer_max_per_conversation` côté serveur. */
+export const OFFER_ROUND_MAX = 6;
+
 /** Offres possibles du vendeur : entre l'offre de l'acheteur et le prix demandé (milieu, puis environ un quart et trois quarts). */
 export function suggestedOffersBetween(floor: number, ceiling: number): number[] {
   return [0.5, 0.25, 0.75]

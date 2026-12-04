@@ -178,7 +178,8 @@ class FeexPayService
     /** Solde de la boutique tel que l'API le voit (corps brut de la réponse). */
     public function balance(): array
     {
-        return $this->request('get', '/api/balance/public/getByShop/'.config('services.feexpay.shop_id'));
+        // Délai court : c'est un diagnostic ajouté à une opération déjà en échec, il ne doit pas la rallonger
+        return $this->request('get', '/api/balance/public/getByShop/'.config('services.feexpay.shop_id'), [], 5);
     }
 
     /**
@@ -207,7 +208,7 @@ class FeexPayService
         }
     }
 
-    private function client(): PendingRequest
+    private function client(int $timeout = 25): PendingRequest
     {
         if (! self::isConfigured()) {
             throw new FeexPayException("FeexPay n'est pas configuré.");
@@ -217,13 +218,13 @@ class FeexPayService
             ->withToken(config('services.feexpay.api_key'))
             ->acceptJson()
             ->asJson()
-            ->timeout(25);
+            ->timeout($timeout);
     }
 
-    private function request(string $method, string $path, array $body = []): array
+    private function request(string $method, string $path, array $body = [], int $timeout = 25): array
     {
         try {
-            $response = $method === 'get' ? $this->client()->get($path) : $this->client()->{$method}($path, $body);
+            $response = $method === 'get' ? $this->client($timeout)->get($path) : $this->client($timeout)->{$method}($path, $body);
         } catch (FeexPayException $e) {
             throw $e;
         } catch (Throwable $e) {

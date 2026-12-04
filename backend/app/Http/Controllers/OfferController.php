@@ -32,6 +32,9 @@ class OfferController extends Controller
         }
 
         $result = DB::transaction(function () use ($message, $conversation, $data, $user) {
+            // Même verrou que l'envoi d'une offre (conversation, puis message) : une réponse et une nouvelle offre
+            // simultanées ne peuvent pas se croiser
+            Conversation::whereKey($conversation->id)->lockForUpdate()->firstOrFail();
             $locked = Message::whereKey($message->id)->lockForUpdate()->firstOrFail();
 
             if ($locked->type !== 'offer' || $locked->offer_status !== 'pending') {

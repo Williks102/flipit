@@ -175,7 +175,9 @@ class ConversationController extends Controller
                 $last = $offers->first();
                 $isBuyer = $user->id === $locked->buyer_id;
 
-                if ($offers->count() >= (int) config('flipit.offer_max_per_conversation')) {
+                // Le plafond vaut pour la négociation en cours : un accord (même expiré) en ouvre une nouvelle
+                $round = $offers->takeUntil(fn ($offer) => $offer->offer_status === 'accepted');
+                if ($round->count() >= (int) config('flipit.offer_max_per_conversation')) {
                     return ['error' => ["Le nombre maximum d'offres échangées est atteint pour cet article.", 422]];
                 }
                 if ($last?->offer_status === 'pending' && $last->sender_id === $user->id) {
@@ -201,7 +203,7 @@ class ConversationController extends Controller
 
                 // La nouvelle offre remplace l'offre en attente de l'autre partie
                 if ($last?->offer_status === 'pending') {
-                    $last->update(['offer_status' => 'replaced']);
+                    Message::whereKey($last->id)->where('offer_status', 'pending')->update(['offer_status' => 'replaced', 'updated_at' => now()]);
                 }
             }
 
