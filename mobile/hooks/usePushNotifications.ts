@@ -28,6 +28,8 @@ export function usePushNotifications(enabled: boolean) {
     const openConversation = (data: unknown) => {
       const payload = data as { conversation_id?: unknown; screen?: unknown } | null;
       if (payload?.screen === 'wallet') return router.push('/wallet');
+      if (payload?.screen === 'admin_reports') return router.push('/admin/reports');
+      if (payload?.screen === 'admin_verifications') return router.push('/admin/verifications');
       if (payload?.screen === 'admin_withdrawals') return router.navigate('/payouts');
       if (payload?.screen === 'admin_payments') return router.navigate({ pathname: '/refunds', params: { filter: 'payment_issue' } });
       if (payload?.screen === 'admin_cancellations') return router.navigate({ pathname: '/refunds', params: { filter: 'cancellation' } });

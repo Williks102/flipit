@@ -10,6 +10,7 @@ import { Avatar } from '@/components/ui/Avatar';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { ReasonSheet } from '@/components/ui/ReasonSheet';
+import { ReviewSheet } from '@/components/ui/ReviewSheet';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { LoadingView } from '@/components/ui/LoadingView';
 import { TextField } from '@/components/ui/TextField';
@@ -79,6 +80,8 @@ export default function OrderScreen() {
       {isBuyer && order.status === 'pending_payment' ? <PendingPayment order={order} /> : null}
       {order.status === 'disputed' ? <DisputeNotice order={order} /> : null}
       {AWAITING_HANDOVER.includes(order.status) ? <ProblemActions order={order} /> : null}
+
+      {order.status === 'completed' && order.counterpart ? <ReviewCard order={order} /> : null}
 
       {isBuyer ? (
         <AmountRows
@@ -317,6 +320,41 @@ function ProblemActions({ order }: { order: Order }) {
           await refreshAfter(await ordersService.dispute(order.id, reason));
           setDisputeOpen(false);
           toast.show({ message: 'Litige ouvert : notre équipe examine la commande', icon: 'flag', iconColor: '#fbbf24' });
+        }}
+      />
+    </View>
+  );
+}
+
+/** Après une vente terminée : noter l'autre partie (une seule fois), ou revoir son avis. */
+function ReviewCard({ order }: { order: Order }) {
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const [open, setOpen] = useState(false);
+  const name = order.counterpart?.full_name ?? (order.role === 'buyer' ? 'le vendeur' : 'l’acheteur');
+
+  if (order.my_review) {
+    return (
+      <View className="flex-row items-center gap-2 rounded-2xl bg-surface p-4">
+        <Ionicons name="star" size={18} color={colors.star} />
+        <Text className="flex-1 text-sm text-ink">Votre avis : {order.my_review.rating}/5{order.my_review.comment ? ` · « ${order.my_review.comment} »` : ''}</Text>
+      </View>
+    );
+  }
+
+  return (
+    <View className="gap-2 rounded-2xl border border-line p-4">
+      <Text className="text-base font-bold text-navy">Comment s’est passée la vente ?</Text>
+      <Button title={`Noter ${name}`} icon="star-outline" variant="secondary" size="sm" onPress={() => setOpen(true)} />
+      <ReviewSheet
+        visible={open}
+        orderId={order.id}
+        name={name}
+        onClose={() => setOpen(false)}
+        onDone={(review) => {
+          setOpen(false);
+          queryClient.setQueryData([...ORDERS_KEY, 'detail', order.id], { ...order, my_review: review });
+          toast.show({ message: 'Merci pour votre avis', icon: 'checkmark-circle', iconColor: '#22c55e' });
         }}
       />
     </View>

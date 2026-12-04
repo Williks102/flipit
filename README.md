@@ -206,3 +206,11 @@ Il n'y a pas de rôles acheteur/vendeur : tout compte peut acheter et vendre.
 - **Alertes** : une notification push part aux administrateurs quand le prestataire est indisponible, quand un paiement anormal est remboursé automatiquement, et quand un remboursement échoue.
 - **Remboursement partiel** : l'admin peut saisir un montant inférieur au total (frais du réseau déduits) ; `orders.refunded_amount` le garde, Paystack reçoit `amount`, FeexPay le transfert correspondant.
 - **Sentry (facultatif)** : renseigner `SENTRY_LARAVEL_DSN` sur Render. Les exceptions et tous les journaux de niveau `error` et plus (`LOG_STACK=stderr,sentry`) y remontent, sans donnée personnelle. Sans DSN, rien n'est envoyé.
+
+## Confiance et conformité
+
+- **Signalements** : tout membre peut signaler un article ou un utilisateur (`POST /api/reports`, un signalement ouvert par cible). Les admins les traitent dans *Administration → Signalements* (action prise + note, journalisée) et reçoivent une notification push.
+- **Avis** : après une vente `completed`, acheteur et vendeur se notent une fois (`POST /api/orders/{id}/review`). La note moyenne et le nombre d'avis sont recalculés sous verrou. Profil public : `GET /api/users/{id}/reviews`.
+- **Vendeur vérifié** : photo de pièce d'identité envoyée à Cloudinary en livraison privée (`type=authenticated`, dossier `flipit/ids/<userId>`), consultée par l'admin via un lien signé (journalisé), **supprimée dès la décision**. Seul le badge est conservé.
+- **Légal** : textes dans `mobile/lib/legal.ts` (CGU, confidentialité) — *base de travail à faire relire par un juriste*. L'inscription exige `accept_terms` et enregistre `terms_version` (`config/flipit.php`) et la date d'acceptation. Si les CGU changent, incrémenter `terms_version`.
+- **Suppression du compte** : `DELETE /api/auth/me` (mot de passe requis). Refusée si solde > 0, retrait ou commande en cours, ou compte admin. Le compte est anonymisé, les jetons révoqués, les articles sans vente supprimés ; les commandes terminées sont conservées.

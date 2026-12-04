@@ -19,6 +19,8 @@ interface ReasonSheetProps {
   /** Valeur pré-remplie (ex. nom actuel d'une catégorie à renommer). */
   initialValue?: string;
   minLength?: number;
+  /** Saisie masquée (ex. mot de passe) : une seule ligne. */
+  secureReason?: boolean;
   /** Champ « montant » facultatif (ex. rembourser moins que le total) : préRempli avec `initial`, plafonné à `max`. */
   amountField?: { label: string; initial: number; max: number };
   onClose: () => void;
@@ -40,6 +42,7 @@ export function ReasonSheet({
   reasonLabel = 'Motif',
   initialValue = '',
   minLength = 3,
+  secureReason = false,
   amountField,
   onClose,
   onSubmit,
@@ -74,7 +77,7 @@ export function ReasonSheet({
     try {
       await onSubmit(text, value);
     } catch (e) {
-      setError(e instanceof ApiError ? (e.fieldError('reason') ?? e.fieldError('note') ?? e.fieldError('amount') ?? e.message) : 'Action impossible. Réessayez.');
+      setError(e instanceof ApiError ? (e.fieldError('reason') ?? e.fieldError('password') ?? e.fieldError('note') ?? e.fieldError('amount') ?? e.message) : 'Action impossible. Réessayez.');
       setLoading(false);
     }
   }
@@ -109,9 +112,8 @@ export function ReasonSheet({
                 setReason(text);
                 setError(null);
               }}
-              multiline
+              {...(secureReason ? { secureTextEntry: true, autoCapitalize: 'none' as const } : { multiline: true, style: { minHeight: 80, textAlignVertical: 'top' as const, paddingTop: 12, height: undefined } })}
               maxLength={500}
-              style={{ minHeight: 80, textAlignVertical: 'top', paddingTop: 12, height: undefined }}
               error={error ?? undefined}
             />
           ) : error ? (

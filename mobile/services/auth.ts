@@ -8,6 +8,7 @@ export interface RegisterPayload {
   password: string;
   city?: string;
   commune?: string;
+  accept_terms: boolean;
 }
 
 export const authService = {
@@ -18,6 +19,9 @@ export const authService = {
     api<AuthResponse>('/auth/login', { method: 'POST', body: { email, password, device_name: 'mobile' }, public: true }),
 
   me: () => api<{ user: User }>('/auth/me'),
+
+  /** Supprime (anonymise) le compte ; refusé tant qu'un solde, un retrait ou une vente est en cours. */
+  deleteAccount: (password: string) => api<{ message: string }>('/auth/me', { method: 'DELETE', body: { password } }),
 
   /** Révoque le token côté serveur ; l'échec réseau ne doit pas empêcher la déconnexion locale. */
   logout: () => api<{ message: string }>('/auth/logout', { method: 'POST' }),
